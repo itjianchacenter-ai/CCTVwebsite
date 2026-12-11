@@ -14,7 +14,8 @@ services:
     restart: unless-stopped
     env_file: ../../.env.local
     environment:
-      CCTV_MODE: live
+      # ยังไม่มีเครื่องบันทึก → รันด้วย CCTV_MODE=mock เพื่อเปิดเว็บด้วยภาพจำลองไปก่อน
+      CCTV_MODE: ${CCTV_MODE:-live}
       STREAM_GATEWAY_URL: http://10.98.0.2:8888
       PLAYBACK_URL: http://10.98.0.2:9996
     ports:

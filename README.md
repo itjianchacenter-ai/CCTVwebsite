@@ -261,6 +261,12 @@ cp .env.example .env.local
 docker compose -f deploy/droplet/docker-compose.yml up -d --build
 ```
 
+ถ้ายังไม่มีเครื่องบันทึกที่สำนักงานใหญ่ เปิดเว็บด้วยภาพจำลองไปก่อนได้ (พร้อมแล้วค่อยรันคำสั่งด้านบนใหม่):
+
+```bash
+CCTV_MODE=mock docker compose -f deploy/droplet/docker-compose.yml up -d --build
+```
+
 ต่อเข้า nginx เดิมของ droplet + ขอ HTTPS:
 
 ```bash
