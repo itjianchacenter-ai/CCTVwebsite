@@ -8,10 +8,11 @@ import { getRuntimeConfig } from "@/lib/config";
 export const metadata: Metadata = { title: "ตั้งค่า" };
 
 async function ConfigTable() {
-  const { mode, gatewayUrl } = await getRuntimeConfig();
+  const { mode, gatewayUrl, playbackUrl } = await getRuntimeConfig();
   const rows: [string, string][] = [
     ["โหมด (CCTV_MODE)", mode === "live" ? "live: ดึงภาพจริงผ่าน VPN" : "mock: ภาพจำลอง"],
     ["Stream gateway (STREAM_GATEWAY_URL)", gatewayUrl ?? "ยังไม่ได้ตั้งค่า"],
+    ["Playback server (PLAYBACK_URL)", playbackUrl ?? "ยังไม่ได้ตั้งค่า"],
     ["จำนวนกล้องในคอนฟิก", String(listCameras().length)],
   ];
 
@@ -43,7 +44,7 @@ export default function SettingsPage() {
             <ol className="list-decimal space-y-1 pl-5">
               <li>ให้เครื่อง server ที่รันเว็บนี้ต่อ VPN เข้าเครือข่ายกล้องไว้ตลอด (เช่น WireGuard / OpenVPN / site-to-site)</li>
               <li>ติดตั้ง MediaMTX (ดู gateway/mediamtx.example.yml) เพื่อดึง RTSP จากกล้อง Tapo แล้วแปลงเป็น HLS</li>
-              <li>ตั้ง <code className="font-mono">CCTV_MODE=live</code> และ <code className="font-mono">STREAM_GATEWAY_URL</code> ใน .env.local</li>
+              <li>ตั้ง <code className="font-mono">CCTV_MODE=live</code>, <code className="font-mono">STREAM_GATEWAY_URL</code> และ <code className="font-mono">PLAYBACK_URL</code> ใน .env.local</li>
               <li>ผู้ใช้เปิดเว็บได้จากที่ไหนก็ได้: browser ไม่ต้องต่อ VPN เพราะ server เป็นตัวส่งภาพต่อให้</li>
             </ol>
           </section>

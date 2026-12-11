@@ -5,7 +5,9 @@
 #   2. แทน TAPO_USER / TAPO_PASSWORD ด้วย "Camera Account" ที่สร้างในแอป Tapo
 #      (ถ้ารหัสมีอักขระพิเศษ เช่น @ : / # ต้อง URL-encode ก่อน เช่น @ → %40)
 #   3. ชื่อ path ต้องตรงกับ streamPath / subStreamPath ใน src/config/cameras.ts
-#   4. รัน: docker run --rm --network host -v $PWD/gateway/mediamtx.yml:/mediamtx.yml bluenviron/mediamtx
+#   4. รัน (บันทึกไฟล์ไว้ที่ ./recordings บนเครื่อง):
+#      docker run -d --name mediamtx --restart unless-stopped --network host \
+#        -v $PWD/gateway/mediamtx.yml:/mediamtx.yml -v $PWD/recordings:/recordings bluenviron/mediamtx
 #
 # ค่าที่ไม่ได้เขียนไว้จะใช้ค่าเริ่มต้นของ MediaMTX
 
@@ -29,81 +31,112 @@ authInternalUsers:
       - action: playback
       - action: api
 
+# Playback server สำหรับหน้า "ดูย้อนหลัง" ของเว็บ (PLAYBACK_URL=http://127.0.0.1:9996)
+playback: true
+playbackAddress: :9996
+
 pathDefaults:
-  # ดึงภาพจากกล้องเฉพาะตอนมีคนดู → ไม่กิน upload ของสาขาตลอดเวลา
+  # ภาพย่อย (-sub): ดึงจากกล้องเฉพาะตอนมีคนดู → ไม่กิน upload ของสาขาตลอดเวลา
   sourceOnDemand: true
   sourceOnDemandCloseAfter: 30s
   # ใช้ TCP เสถียรกว่า UDP เมื่อวิ่งผ่าน VPN
   rtspTransport: tcp
 
-  # --- (ทางเลือก) บันทึกภาพไว้ที่ server กลาง ---
-  # ต้องปิด sourceOnDemand ของ path ที่จะบันทึก และ upload ของสาขาต้องพอ (~2–4 Mbps/กล้อง สำหรับ 2K)
-  # record: true
-  # recordPath: ./recordings/%path/%Y-%m-%d_%H-%M-%S-%f
-  # recordSegmentDuration: 1h
-  # recordDeleteAfter: 7d
-
-# (ทางเลือก) playback API สำหรับหน้า "ดูย้อนหลัง" ถ้าเปิดการบันทึกด้านบน
-# playback: true
-# playbackAddress: :9996
+  # การบันทึก: เปิดเฉพาะภาพหลัก (ดู paths ด้านล่าง)
+  record: false
+  recordPath: /recordings/%path/%Y-%m-%d_%H-%M-%S-%f
+  recordFormat: fmp4
+  recordSegmentDuration: 1h
+  # เก็บย้อนหลังกี่วัน: ปรับตามขนาดดิสก์ (ดูวิธีคำนวณใน README)
+  recordDeleteAfter: 14d
 
 paths:
   # ประตูหน้า (สำนักงานใหญ่)
   cam-01:
     source: rtsp://TAPO_USER:TAPO_PASSWORD@10.10.1.21:554/stream1
+    # ภาพหลัก 2K: ดึงตลอดเวลาเพื่อบันทึก
+    sourceOnDemand: false
+    record: true
   cam-01-sub:
     source: rtsp://TAPO_USER:TAPO_PASSWORD@10.10.1.21:554/stream2
 
   # ล็อบบี้ (สำนักงานใหญ่)
   cam-02:
     source: rtsp://TAPO_USER:TAPO_PASSWORD@10.10.1.22:554/stream1
+    # ภาพหลัก 2K: ดึงตลอดเวลาเพื่อบันทึก
+    sourceOnDemand: false
+    record: true
   cam-02-sub:
     source: rtsp://TAPO_USER:TAPO_PASSWORD@10.10.1.22:554/stream2
 
   # ลานจอดรถ A (สำนักงานใหญ่)
   cam-03:
     source: rtsp://TAPO_USER:TAPO_PASSWORD@10.10.1.23:554/stream1
+    # ภาพหลัก 2K: ดึงตลอดเวลาเพื่อบันทึก
+    sourceOnDemand: false
+    record: true
   cam-03-sub:
     source: rtsp://TAPO_USER:TAPO_PASSWORD@10.10.1.23:554/stream2
 
   # ลานจอดรถ B (สำนักงานใหญ่)
   cam-04:
     source: rtsp://TAPO_USER:TAPO_PASSWORD@10.10.1.24:554/stream1
+    # ภาพหลัก 2K: ดึงตลอดเวลาเพื่อบันทึก
+    sourceOnDemand: false
+    record: true
   cam-04-sub:
     source: rtsp://TAPO_USER:TAPO_PASSWORD@10.10.1.24:554/stream2
 
   # ห้องเซิร์ฟเวอร์ (สำนักงานใหญ่)
   cam-05:
     source: rtsp://TAPO_USER:TAPO_PASSWORD@10.10.1.25:554/stream1
+    # ภาพหลัก 2K: ดึงตลอดเวลาเพื่อบันทึก
+    sourceOnDemand: false
+    record: true
   cam-05-sub:
     source: rtsp://TAPO_USER:TAPO_PASSWORD@10.10.1.25:554/stream2
 
   # คลังสินค้า โซน 1 (คลังสินค้า)
   cam-06:
     source: rtsp://TAPO_USER:TAPO_PASSWORD@10.20.1.11:554/stream1
+    # ภาพหลัก 2K: ดึงตลอดเวลาเพื่อบันทึก
+    sourceOnDemand: false
+    record: true
   cam-06-sub:
     source: rtsp://TAPO_USER:TAPO_PASSWORD@10.20.1.11:554/stream2
 
   # คลังสินค้า โซน 2 (คลังสินค้า)
   cam-07:
     source: rtsp://TAPO_USER:TAPO_PASSWORD@10.20.1.12:554/stream1
+    # ภาพหลัก 2K: ดึงตลอดเวลาเพื่อบันทึก
+    sourceOnDemand: false
+    record: true
   cam-07-sub:
     source: rtsp://TAPO_USER:TAPO_PASSWORD@10.20.1.12:554/stream2
 
   # ท่าขนส่ง (คลังสินค้า)
   cam-08:
     source: rtsp://TAPO_USER:TAPO_PASSWORD@10.20.1.13:554/stream1
+    # ภาพหลัก 2K: ดึงตลอดเวลาเพื่อบันทึก
+    sourceOnDemand: false
+    record: true
   cam-08-sub:
     source: rtsp://TAPO_USER:TAPO_PASSWORD@10.20.1.13:554/stream2
 
   # หน้าร้าน (สาขา 1)
   cam-09:
     source: rtsp://TAPO_USER:TAPO_PASSWORD@10.30.1.11:554/stream1
+    # ภาพหลัก 2K: ดึงตลอดเวลาเพื่อบันทึก
+    sourceOnDemand: false
+    record: true
   cam-09-sub:
     source: rtsp://TAPO_USER:TAPO_PASSWORD@10.30.1.11:554/stream2
 
   # ทางเข้าร้าน (สาขา 1)
   cam-10:
     source: rtsp://TAPO_USER:TAPO_PASSWORD@10.30.1.12:554/stream1
+    # ภาพหลัก 2K: ดึงตลอดเวลาเพื่อบันทึก
+    sourceOnDemand: false
+    record: true
   cam-10-sub:
     source: rtsp://TAPO_USER:TAPO_PASSWORD@10.30.1.12:554/stream2

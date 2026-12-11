@@ -7,7 +7,8 @@ export type CctvMode = "mock" | "live";
 export function getConfig() {
   const mode: CctvMode = process.env.CCTV_MODE === "live" ? "live" : "mock";
   const gatewayUrl = process.env.STREAM_GATEWAY_URL?.trim().replace(/\/+$/, "") || null;
-  return { mode, gatewayUrl };
+  const playbackUrl = process.env.PLAYBACK_URL?.trim().replace(/\/+$/, "") || null;
+  return { mode, gatewayUrl, playbackUrl };
 }
 
 /**
