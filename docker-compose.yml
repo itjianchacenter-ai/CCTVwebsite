@@ -1,0 +1,59 @@
+# Jiancha CCTV — ติดตั้งบน server กลาง (เครื่องที่ต่อ VPN ไปทุกสาขา)
+#
+#   1. cp .env.example .env.local  แล้วใส่ ADMIN_USERNAME / ADMIN_PASSWORD / SESSION_SECRET
+#   2. TAPO_USER=... TAPO_PASSWORD=... npm run gen:cameras   (สร้าง gateway/mediamtx.yml)
+#   3. docker compose up -d --build
+#
+# มีแค่ Caddy ที่เปิด port ออก internet (80/443); web และ MediaMTX อยู่ใน network ภายใน
+
+name: jiancha-cctv
+
+services:
+  web:
+    build: .
+    restart: unless-stopped
+    env_file: .env.local
+    environment:
+      CCTV_MODE: live
+      STREAM_GATEWAY_URL: http://mediamtx:8888
+      PLAYBACK_URL: http://mediamtx:9996
+    depends_on:
+      - mediamtx
+    networks: [cctv]
+
+  mediamtx:
+    image: bluenviron/mediamtx:1.22.1
+    restart: unless-stopped
+    volumes:
+      - ./gateway/mediamtx.yml:/mediamtx.yml:ro
+      # ที่เก็บภาพ 60 วัน (~320 TB สำหรับ 660 กล้อง) → ชี้ไปที่ดิสก์/RAID ใหญ่
+      - ${RECORDINGS_DIR:-./recordings}:/recordings
+    networks: [cctv]
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      CCTV_DOMAIN: ${CCTV_DOMAIN:-cctv.jianchatea.com}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - web
+    networks: [cctv]
+
+networks:
+  cctv:
+    ipam:
+      config:
+        # ต้องตรงกับ authInternalUsers ใน gateway/mediamtx.template.yml
+        - subnet: 172.30.0.0/24
+
+volumes:
+  caddy_data:
+  caddy_config:

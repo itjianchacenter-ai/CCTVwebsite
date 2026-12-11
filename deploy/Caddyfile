@@ -1,0 +1,15 @@
+# Caddy ขอใบรับรอง HTTPS (Let's Encrypt) ให้โดเมนเองอัตโนมัติ
+# ต้องเปิด port 80 และ 443 จาก internet มาที่เครื่องนี้
+{$CCTV_DOMAIN} {
+	reverse_proxy web:3000 {
+		# ส่งวิดีโอออกทันที ไม่ต้อง buffer
+		flush_interval -1
+	}
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "same-origin"
+		-Server
+	}
+}

@@ -164,6 +164,33 @@ MediaMTX บันทึกภาพ **720p (`stream2`)** ของทุกก�
 - server กลางต้องมีเน็ตขาเข้าอย่างน้อย 1 Gbps และ router ที่ Hub ต้องรองรับ VPN 66 tunnel พร้อมกัน
 - เก็บ `recordings/` ไว้บนดิสก์แยกจากระบบ ใช้ RAID และตั้ง alert เมื่อพื้นที่ใกล้เต็ม
 
+## ติดตั้งจริงบน server กลาง + โดเมน (cctv.jianchatea.com)
+
+ใช้ Docker Compose (`docker-compose.yml`) รัน 3 ตัวบน server กลางเครื่องเดียว:
+
+| service | หน้าที่ | เปิดออก internet |
+| --- | --- | --- |
+| `caddy` | HTTPS ให้โดเมน (ขอใบรับรอง Let's Encrypt เอง) แล้วส่งต่อให้ `web` | 80, 443 |
+| `web` | เว็บ Next.js (image จาก `Dockerfile`) | ไม่เปิด |
+| `mediamtx` | ดึงภาพจากกล้องผ่าน VPN, ทำ HLS, บันทึกภาพ, playback | ไม่เปิด |
+
+```bash
+cp .env.example .env.local           # ใส่ ADMIN_USERNAME / ADMIN_PASSWORD / SESSION_SECRET
+TAPO_USER=... TAPO_PASSWORD=... npm run gen:cameras
+RECORDINGS_DIR=/data/recordings CCTV_DOMAIN=cctv.jianchatea.com docker compose up -d --build
+```
+
+- ตอน `docker build` จะสร้างรายการกล้องจาก `data/*.csv` ใหม่ ถ้า CSV ผิด (IP ซ้ำ ฯลฯ) build จะหยุด
+- `RECORDINGS_DIR` = ดิสก์/RAID ที่เก็บภาพ 60 วัน (ค่าเริ่มต้น `./recordings`)
+- server ต้อง route ไปวง `10.100.x.x` ของสาขาได้ (ผ่าน router/VPN ที่ Hub) เพราะ MediaMTX ต่อกล้องด้วย IP ภายใน
+
+**ตั้งค่า DNS ที่ Cloudflare:**
+1. เพิ่ม record `A` ชื่อ `cctv` → public IP ของ server กลาง
+2. ตั้งเป็น **DNS only (เมฆสีเทา)** ไม่ใช่ Proxied (เมฆสีส้ม) เพราะ
+   - แผนฟรีของ Cloudflare ไม่อนุญาตให้ส่งวิดีโอจำนวนมากผ่าน proxy (อาจโดนจำกัด/ระงับ)
+   - Caddy ต้องรับ request จาก Let's Encrypt ที่ port 80 โดยตรงเพื่อออกใบรับรอง
+3. เปิด port 80/443 ที่ firewall/router ของ server กลาง
+
 ## API (ต้อง login ก่อน)
 
 | Endpoint | ทำอะไร |
@@ -193,6 +220,9 @@ data/
   cameras.csv              รายการกล้องทุกตัว ← แก้ตรงนี้
 scripts/
   generate-cameras.mjs     ตรวจ CSV แล้วสร้าง config ของเว็บและ MediaMTX
+Dockerfile                 image ของเว็บ (Next.js standalone)
+docker-compose.yml         web + mediamtx + caddy สำหรับ server กลาง
+deploy/Caddyfile           HTTPS + reverse proxy ของโดเมน
 ```
 
 ## สิ่งที่ยังต้องทำต่อ
