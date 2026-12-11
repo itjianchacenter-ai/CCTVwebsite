@@ -191,6 +191,99 @@ RECORDINGS_DIR=/data/recordings CCTV_DOMAIN=cctv.jianchatea.com docker compose u
    - Caddy ต้องรับ request จาก Let's Encrypt ที่ port 80 โดยตรงเพื่อออกใบรับรอง
 3. เปิด port 80/443 ที่ firewall/router ของ server กลาง
 
+## เครื่องบันทึกที่สำนักงานใหญ่: PC + กล่องดิสก์ (JBOD)
+
+MediaMTX ไม่แปลงวิดีโอ (แค่รับภาพแล้วเขียนไฟล์) จึงใช้ PC ธรรมดาได้ ส่วนที่ต้องลงทุนคือดิสก์
+660 กล้องเขียนลงดิสก์ประมาณ **62 MB/วินาที (~5.3 TB/วัน)** ตลอด 24 ชม.
+
+```
+ PC (Ubuntu 24.04 + Docker + MediaMTX)
+   │  การ์ด HBA ──สาย SAS──► กล่องดิสก์ JBOD 24 ช่อง (HDD 22 TB × 24)
+   │                          ZFS RAIDZ2 2 ชุด ≈ 350 TB ใช้งานได้
+   └─ LAN ──► Router (VPN 66 สาขา + เน็ต 1 Gbps fixed IP)
+ UPS จ่ายไฟให้ทั้ง PC และกล่องดิสก์
+```
+
+### รายการอุปกรณ์
+
+| ส่วน | แนะนำ | หมายเหตุ |
+| --- | --- | --- |
+| PC | Core i5-14500 / Ryzen 7 7700, RAM 32–64 GB, NVMe 1 TB (ลง OS), PSU 650W Gold, LAN 2.5 GbE | เมนบอร์ดต้องมี **ช่อง PCIe x8 ว่าง** ให้การ์ด HBA |
+| การ์ด HBA | Broadcom/LSI **9300-8e** (IT mode) | การ์ดร้อน ควรติดพัดลมเป่าเพิ่ม |
+| สาย | SFF-8644 ↔ พอร์ตของกล่องดิสก์ | |
+| กล่อง JBOD 24 ช่อง | Supermicro CSE-846 แบบ JBOD (backplane SAS3 expander) หรือ QNAP TL-R2400PES-RP | ต้องมี **power supply คู่** และเช็กว่ารองรับ Linux |
+| HDD | 22 TB **CMR** × 24 (WD Purple Pro / Seagate SkyHawk AI / Exos / Ultrastar) | **ห้ามใช้ SMR** และห้ามใช้ดิสก์ desktop |
+| UPS | Online 3 kVA | ต่อทั้ง PC และกล่องดิสก์ |
+| เน็ต + router | Fiber ธุรกิจ 1 Gbps + fixed IP, router รับ VPN 66 tunnel ที่ ~500 Mbps | |
+
+> ⚠️ กล่องเสริมของ Synology (DX/RX) ใช้ได้กับ NAS ของ Synology เท่านั้น ต่อกับ PC ไม่ได้
+
+### ทยอยซื้อดิสก์ 2 รอบ
+
+| รอบ | ดิสก์ | พื้นที่ใช้ได้ (ใช้ไม่เกิน 80%) | รองรับ |
+| --- | --- | --- | --- |
+| แรก | 12 ลูก (RAIDZ2) | ~175 TB | 66 สาขาได้ ~33 วัน หรือ ~35 สาขาครบ 60 วัน |
+| สอง | +12 ลูก | ~350 TB | 66 สาขาครบ 60 วัน |
+
+- กล้อง 1 ตัว (720p ~0.75 Mbps) ใช้ ~8 GB/วัน → สาขาละ 10 ตัว ≈ **4.9 TB ต่อ 60 วัน**
+- ถ้าเปิดครบ 66 สาขาก่อนซื้อรอบสอง ให้ลด `recordDeleteAfter` ใน `gateway/mediamtx.template.yml` เป็น `30d` ชั่วคราว แล้วรัน `npm run gen:cameras` ใหม่
+- **วัด bitrate จริงจากกล้อง 1 ตัวก่อนสั่งซื้อ** เพราะขนาดดิสก์ที่ต้องใช้อาจอยู่ระหว่าง 215–430 TB
+
+### ตั้งค่าดิสก์ (ZFS)
+
+```bash
+sudo apt install -y zfsutils-linux smartmontools
+```
+
+ดูชื่อดิสก์ ใช้ชื่อแบบ `/dev/disk/by-id/...` เสมอ (ชื่อ `/dev/sdX` เปลี่ยนได้หลังรีบูต)
+
+```bash
+ls -l /dev/disk/by-id/ | grep -v part
+```
+
+สร้าง pool `cctv` จากดิสก์ชุดแรก 12 ลูก (แทน `DISK01`…`DISK12` ด้วยชื่อจริง)
+
+```bash
+sudo zpool create -o ashift=12 \
+  -O recordsize=1M -O compression=lz4 -O atime=off -O xattr=sa \
+  -m /data cctv raidz2 \
+  /dev/disk/by-id/DISK01 /dev/disk/by-id/DISK02 /dev/disk/by-id/DISK03 \
+  /dev/disk/by-id/DISK04 /dev/disk/by-id/DISK05 /dev/disk/by-id/DISK06 \
+  /dev/disk/by-id/DISK07 /dev/disk/by-id/DISK08 /dev/disk/by-id/DISK09 \
+  /dev/disk/by-id/DISK10 /dev/disk/by-id/DISK11 /dev/disk/by-id/DISK12
+```
+
+```bash
+sudo zfs create cctv/recordings
+```
+
+ดิสก์รอบสองมาแล้ว เพิ่มเข้า pool เดิมได้เลยโดยไม่ต้องหยุดระบบ
+
+```bash
+sudo zpool add cctv raidz2 \
+  /dev/disk/by-id/DISK13 /dev/disk/by-id/DISK14 /dev/disk/by-id/DISK15 \
+  /dev/disk/by-id/DISK16 /dev/disk/by-id/DISK17 /dev/disk/by-id/DISK18 \
+  /dev/disk/by-id/DISK19 /dev/disk/by-id/DISK20 /dev/disk/by-id/DISK21 \
+  /dev/disk/by-id/DISK22 /dev/disk/by-id/DISK23 /dev/disk/by-id/DISK24
+```
+
+รันระบบโดยให้เก็บภาพลง pool นี้
+
+```bash
+RECORDINGS_DIR=/data/recordings docker compose up -d --build
+```
+
+### ดูแลประจำ
+
+- **ดูสถานะดิสก์:** `zpool status -x` (ปกติจะตอบ `all pools are healthy`) และ `zpool list` (ดูว่าใช้พื้นที่ไปกี่ %)
+- **ตรวจข้อมูลทั้ง pool (scrub):** Ubuntu ตั้งให้ทำเองเดือนละครั้งอยู่แล้ว (`/etc/cron.d/zfsutils-linux`) สั่งเองได้ด้วย `sudo zpool scrub cctv`
+- **แจ้งเตือนทางอีเมล:** ตั้ง `ZED_EMAIL_ADDR` ใน `/etc/zfs/zed.d/zed.rc` (ZFS แจ้งเมื่อดิสก์เสีย) และเพิ่มบรรทัดนี้ใน `/etc/smartd.conf` (เตือนก่อนดิสก์เสีย) — ทั้งสองต้องตั้งเครื่องให้ส่งเมลได้ก่อน เช่น `msmtp`
+  ```
+  DEVICESCAN -a -o on -S on -n standby,q -s (S/../.././02|L/../../6/03) -W 4,45,50 -m <อีเมลทีม IT>
+  ```
+- **ดิสก์เสีย:** RAIDZ2 รับดิสก์เสียพร้อมกันได้ชุดละ 2 ลูก ให้เปลี่ยนทันที (`sudo zpool replace cctv <ดิสก์เก่า> <ดิสก์ใหม่>`)
+- **พื้นที่ใกล้เต็ม:** ถ้า `zpool list` เกิน 85% ให้ลดวันเก็บหรือเพิ่มดิสก์ ถ้าเต็ม 100% ภาพใหม่จะบันทึกไม่ได้
+
 ## API (ต้อง login ก่อน)
 
 | Endpoint | ทำอะไร |
