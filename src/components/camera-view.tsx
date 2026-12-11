@@ -1,0 +1,46 @@
+"use client";
+
+import Link from "next/link";
+import type { PublicCamera } from "@/lib/cameras";
+import { HlsPlayer } from "./hls-player";
+import { SnapshotImage } from "./snapshot-image";
+
+/** ช่องแสดงภาพกล้อง 1 ตัว: โหมด live ใช้สตรีม HLS, โหมด mock ใช้ภาพนิ่งรีเฟรช */
+export function CameraView({
+  camera,
+  live,
+  refreshMs,
+  controls,
+  linkToDetail = true,
+}: {
+  camera: PublicCamera;
+  live: boolean;
+  refreshMs?: number;
+  controls?: boolean;
+  linkToDetail?: boolean;
+}) {
+  const offline = camera.status === "offline";
+  return (
+    <div className="group relative aspect-video overflow-hidden rounded-lg border border-white/10 bg-black">
+      {offline ? (
+        <div className="grid h-full w-full place-items-center text-sm text-zinc-500">ไม่มีสัญญาณ</div>
+      ) : live ? (
+        <HlsPlayer cameraId={camera.id} controls={controls} />
+      ) : (
+        <SnapshotImage cameraId={camera.id} alt={camera.name} refreshMs={refreshMs} />
+      )}
+
+      <div className="pointer-events-none absolute inset-x-0 top-0 flex items-center justify-between bg-gradient-to-b from-black/70 to-transparent px-2 py-1.5 text-xs">
+        <span className="truncate font-medium">{camera.name}</span>
+        <span className="flex items-center gap-1">
+          {camera.recording && !offline && <span className="rounded bg-red-600 px-1 text-[10px] font-bold">REC</span>}
+          <span className={`h-2 w-2 rounded-full ${offline ? "bg-red-500" : "bg-emerald-400"}`} />
+        </span>
+      </div>
+
+      {linkToDetail && (
+        <Link href={`/cameras/${camera.id}`} className="absolute inset-0" aria-label={`ดูกล้อง ${camera.name}`} />
+      )}
+    </div>
+  );
+}
