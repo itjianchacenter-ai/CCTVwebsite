@@ -42,7 +42,7 @@ npm run dev                  # http://localhost:3000
 
 1. ต่อ VPN จากเครื่อง server เข้าเครือข่ายกล้อง (WireGuard / OpenVPN / site-to-site) และตรวจว่า ping IP กล้องได้
 2. ติดตั้ง MediaMTX แล้วตั้ง path ของแต่ละกล้อง ดูหัวข้อ [ตั้งค่ากล้อง Tapo C520WS](#ตั้งค่ากล้อง-tapo-c520ws)
-3. แก้รายการกล้องใน `src/config/cameras.ts` ให้ `streamPath` และ `subStreamPath` ตรงกับ path บน MediaMTX
+3. กรอกข้อมูลกล้องใน `data/cameras.csv` แล้วรัน `npm run gen:cameras` (ดูหัวข้อ [แผน IP และรายการกล้อง](#แผน-ip-และรายการกล้อง-csv))
 4. ตั้งค่าใน `.env.local`:
    ```
    CCTV_MODE=live
@@ -52,6 +52,46 @@ npm run dev                  # http://localhost:3000
 5. restart server แล้วดูมุมบนซ้ายของเว็บ ต้องขึ้นสถานะ "VPN เชื่อมต่อแล้ว"
 
 ค่าเริ่มต้นคือ `CCTV_MODE=mock` ซึ่งใช้ภาพจำลอง จึงพัฒนาหน้าเว็บได้โดยไม่ต้องต่อ VPN
+
+## แผน IP และรายการกล้อง (CSV)
+
+ข้อมูลกล้องทั้งหมดอยู่ในไฟล์ CSV 2 ไฟล์ เปิดแก้ด้วย Excel หรือ Google Sheets ได้ (ตอนบันทึกให้เลือก **CSV UTF-8**)
+
+| ไฟล์ | เนื้อหา |
+| --- | --- |
+| `data/sites.csv` | แผน IP ของแต่ละสาขา: Hub + สาขา S01–S66 ใช้ตั้งค่า router |
+| `data/cameras.csv` | กล้องทุกตัว: รหัส, สาขา, ชื่อ, ตำแหน่ง, IP, MAC, รุ่น, เปิดใช้, บันทึก |
+
+**แผน IP ที่ใช้:**
+
+| วง | ใช้กับ |
+| --- | --- |
+| `10.100.0.0/24` | Hub / server กลาง |
+| `10.100.N.0/24` | สาขาที่ N เช่น S01 = `10.100.1.0/24`, S66 = `10.100.66.0/24` |
+| `.1` | router ของแต่ละวง |
+| `.11`–`.99` | กล้อง (จอง IP ด้วย MAC ใน router) |
+| `.100`–`.250` | DHCP สำหรับอุปกรณ์อื่น |
+
+ถ้า router ต้องการวงสำหรับอุโมงค์ VPN (เช่น WireGuard) ให้ใช้ `10.99.0.0/24` ซึ่งไม่ชนกับวงของสาขา
+
+**หลังแก้ CSV ให้รัน:**
+
+```bash
+npm run gen:cameras             # ตรวจ CSV แล้วสร้าง src/config/cameras.generated.ts + gateway/mediamtx.yml
+npm run gen:cameras -- --check  # ตรวจอย่างเดียว ไม่เขียนไฟล์
+```
+
+script จะไม่ยอมสร้างไฟล์ และบอกบรรทัดที่ผิด ถ้าเจอปัญหาเหล่านี้:
+- IP กล้องซ้ำกัน หรือ IP อยู่นอกวงของสาขา
+- IP ชนกับ router หรืออยู่ในช่วง DHCP
+- วงของสาขาทับกัน
+- รหัสกล้องหรือ MAC ซ้ำ
+- รหัสสาขาที่ไม่มีอยู่ใน sites.csv
+
+นอกจากนี้ script จะสรุปประมาณการ upload, bandwidth และดิสก์ของทั้งระบบให้ด้วย
+
+- `enabled=no`: ยังไม่ติดตั้ง ไม่แสดงในเว็บและไม่ดึงภาพ
+- `record=no`: ดูสดได้ แต่ไม่บันทึกที่ server กลาง
 
 ## ตั้งค่ากล้อง Tapo C520WS
 
@@ -72,7 +112,7 @@ npm run dev                  # http://localhost:3000
 ### MediaMTX (stream gateway + บันทึกภาพ)
 
 ```bash
-cp gateway/mediamtx.example.yml gateway/mediamtx.yml   # ใส่รหัสกล้องจริง (ไฟล์นี้ไม่ขึ้น git)
+TAPO_USER=... TAPO_PASSWORD=... npm run gen:cameras   # สร้าง gateway/mediamtx.yml (ไฟล์นี้ไม่ขึ้น git)
 mkdir -p recordings
 docker run -d --name mediamtx --restart unless-stopped --network host \
   -v $PWD/gateway/mediamtx.yml:/mediamtx.yml -v $PWD/recordings:/recordings bluenviron/mediamtx
@@ -109,6 +149,10 @@ MediaMTX บันทึกภาพหลักของทุกกล้อ�
 สูตรคร่าว ๆ สำหรับเก็บ 60 วัน: ประมาณ **1–1.3 TB ต่อกล้อง** และควรเผื่อพื้นที่ว่างไว้อีก 20%
 ถ้าดิสก์ไม่พอ ให้ลด `recordDeleteAfter` หรือลด bitrate/ความละเอียดของภาพหลักในแอป Tapo
 
+> **ขนาดเต็มระบบ (66 สาขา × 10 กล้อง = 660 กล้อง):** ถ้าบันทึกที่ server กลางทั้งหมด
+> server จะต้องรับข้อมูลเข้าต่อเนื่องประมาณ **1.3 Gbps** และใช้ดิสก์ประมาณ **640–860 TB** เพื่อเก็บ 60 วัน
+> `npm run gen:cameras` จะคำนวณตัวเลขนี้ใหม่ทุกครั้งที่รัน
+
 bitrate จริงของกล้องให้วัดหลังรันได้ 1 ชั่วโมง ด้วย `du -sh recordings/cam-01` แล้วคูณ 24 จะได้ขนาดต่อวัน
 
 **ข้อแนะนำ:**
@@ -132,14 +176,19 @@ bitrate จริงของกล้องให้วัดหลังรั
 ```
 src/
   proxy.ts                 ตรวจ session ก่อนเข้าทุกหน้า (Next 16 ใช้ proxy.ts แทน middleware)
-  config/cameras.ts        รายการกล้อง ← แก้ตรงนี้
+  config/cameras.ts        type ของกล้อง (ข้อมูลมาจาก cameras.generated.ts ซึ่งสร้างจาก CSV)
   lib/                     config, session, gateway health, ข้อมูลกล้อง/เหตุการณ์
   components/              sidebar, สถานะ VPN, ตัวเล่น HLS, live grid
   app/(app)/...            หน้าที่ต้อง login
   app/login/               หน้า login
   app/api/...              API และตัว proxy สตรีม
 gateway/
-  mediamtx.example.yml     ตัวอย่าง config MediaMTX สำหรับ Tapo
+  mediamtx.template.yml    ส่วนหัวของ config MediaMTX (script เติมรายการกล้องต่อท้าย)
+data/
+  sites.csv                แผน IP ของแต่ละสาขา
+  cameras.csv              รายการกล้องทุกตัว ← แก้ตรงนี้
+scripts/
+  generate-cameras.mjs     ตรวจ CSV แล้วสร้าง config ของเว็บและ MediaMTX
 ```
 
 ## สิ่งที่ยังต้องทำต่อ

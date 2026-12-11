@@ -33,7 +33,10 @@ export function CameraView({
       )}
 
       <div className="pointer-events-none absolute inset-x-0 top-0 flex items-center justify-between bg-gradient-to-b from-black/70 to-transparent px-2 py-1.5 text-xs">
-        <span className="truncate font-medium">{camera.name}</span>
+        <span className="truncate">
+          <span className="font-medium">{camera.name}</span>
+          <span className="ml-1.5 text-zinc-300">· {camera.site}</span>
+        </span>
         <span className="flex items-center gap-1">
           {camera.recording && !offline && <span className="rounded bg-red-600 px-1 text-[10px] font-bold">REC</span>}
           <span className={`h-2 w-2 rounded-full ${offline ? "bg-red-500" : "bg-emerald-400"}`} />

@@ -1,0 +1,50 @@
+# MediaMTX สำหรับกล้อง Tapo C520WS ที่ต่อผ่าน site-to-site VPN
+#
+# ไฟล์นี้เป็น template: อย่าแก้ gateway/mediamtx.yml ด้วยมือ
+# ให้แก้ data/cameras.csv แล้วรัน `npm run gen:cameras` เพื่อสร้าง gateway/mediamtx.yml
+# (script จะเติม paths ของกล้องทุกตัวต่อท้ายไฟล์นี้)
+#
+# รัน MediaMTX (บันทึกไฟล์ไว้ที่ ./recordings บนเครื่อง):
+#      docker run -d --name mediamtx --restart unless-stopped --network host \
+#        -v $PWD/gateway/mediamtx.yml:/mediamtx.yml -v $PWD/recordings:/recordings bluenviron/mediamtx
+#
+# ค่าที่ไม่ได้เขียนไว้จะใช้ค่าเริ่มต้นของ MediaMTX
+
+logLevel: info
+
+# ปิด protocol ที่ไม่ใช้ เปิดเฉพาะ HLS ให้ Next.js ดึง
+rtmp: false
+webrtc: false
+srt: false
+hls: true
+hlsAddress: :8888
+
+# ให้เฉพาะเครื่องที่รันเว็บ Next.js อ่านสตรีมได้ และห้ามคนอื่น publish เข้ามา
+# ถ้า Next.js อยู่คนละเครื่อง ให้ใส่ IP ของเครื่องนั้นใน ips
+authInternalUsers:
+  - user: any
+    pass:
+    ips: ["127.0.0.1", "::1"]
+    permissions:
+      - action: read
+      - action: playback
+      - action: api
+
+# Playback server สำหรับหน้า "ดูย้อนหลัง" ของเว็บ (PLAYBACK_URL=http://127.0.0.1:9996)
+playback: true
+playbackAddress: :9996
+
+pathDefaults:
+  # ภาพย่อย (-sub): ดึงจากกล้องเฉพาะตอนมีคนดู → ไม่กิน upload ของสาขาตลอดเวลา
+  sourceOnDemand: true
+  sourceOnDemandCloseAfter: 30s
+  # ใช้ TCP เสถียรกว่า UDP เมื่อวิ่งผ่าน VPN
+  rtspTransport: tcp
+
+  # การบันทึก: เปิดเฉพาะภาพหลัก (ดู paths ด้านล่าง)
+  record: false
+  recordPath: /recordings/%path/%Y-%m-%d_%H-%M-%S-%f
+  recordFormat: fmp4
+  recordSegmentDuration: 1h
+  # เก็บย้อนหลัง 60 วัน: ดิสก์ต้องพอ (ดูวิธีคำนวณใน README)
+  recordDeleteAfter: 60d

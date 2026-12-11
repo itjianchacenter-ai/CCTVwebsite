@@ -9,7 +9,7 @@ export default function CamerasPage() {
   const cameras = listCameras();
   return (
     <>
-      <PageHeader title="กล้อง" description={`ทั้งหมด ${cameras.length} ตัว · แก้ไขรายการได้ที่ src/config/cameras.ts`} />
+      <PageHeader title="กล้อง" description={`ทั้งหมด ${cameras.length} ตัว · แก้ไขรายการได้ที่ data/cameras.csv`} />
       <div className="overflow-x-auto rounded-xl border border-white/10">
         <table className="w-full text-left text-sm">
           <thead className="bg-zinc-900 text-zinc-400">
