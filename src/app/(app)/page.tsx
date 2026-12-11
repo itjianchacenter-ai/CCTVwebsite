@@ -5,6 +5,7 @@ import { CameraView } from "@/components/camera-view";
 import { PageHeader, SeverityBadge, Skeleton, StatCard } from "@/components/page-header";
 import { VpnCard } from "@/components/vpn-status";
 import { listCameras, toPublicCamera } from "@/lib/cameras";
+import { getRuntimeConfig } from "@/lib/config";
 import { formatThaiDateTime, listEvents } from "@/lib/events";
 
 export default function DashboardPage() {
@@ -34,12 +35,9 @@ export default function DashboardPage() {
               ดูสดทั้งหมด →
             </Link>
           </div>
-          <div className="grid grid-cols-2 gap-2 lg:grid-cols-3">
-            {cameras.slice(0, 6).map((c) => (
-              // หน้าภาพรวมใช้ภาพนิ่งเสมอ เพื่อไม่ให้เปิดสตรีมหลายตัวพร้อมกันผ่าน VPN
-              <CameraView key={c.id} camera={toPublicCamera(c)} live={false} refreshMs={10_000} />
-            ))}
-          </div>
+          <Suspense fallback={<Skeleton className="h-72" />}>
+            <DashboardCameras />
+          </Suspense>
         </section>
 
         <section>
@@ -55,6 +53,20 @@ export default function DashboardPage() {
         </section>
       </div>
     </>
+  );
+}
+
+async function DashboardCameras() {
+  const { mode } = await getRuntimeConfig();
+  return (
+    <div className="grid grid-cols-2 gap-2 lg:grid-cols-3">
+      {listCameras()
+        .slice(0, 6)
+        .map((c) => (
+          // โหมด live ใช้ภาพย่อย (sub-stream) เพื่อประหยัด upload ของสาขา
+          <CameraView key={c.id} camera={toPublicCamera(c)} live={mode === "live"} quality="sub" refreshMs={10_000} />
+        ))}
+    </div>
   );
 }
 

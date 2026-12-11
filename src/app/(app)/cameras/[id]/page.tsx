@@ -75,7 +75,7 @@ export default async function CameraDetailPage({ params }: PageProps<"/cameras/[
 
 async function CameraPlayer({ camera }: { camera: Camera }) {
   const { mode } = await getRuntimeConfig();
-  return <CameraView camera={toPublicCamera(camera)} live={mode === "live"} refreshMs={1000} controls linkToDetail={false} />;
+  return <CameraView camera={toPublicCamera(camera)} live={mode === "live"} quality="main" refreshMs={1000} controls linkToDetail={false} />;
 }
 
 async function CameraEvents({ cameraId }: { cameraId: string }) {

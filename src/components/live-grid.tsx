@@ -68,7 +68,13 @@ export function LiveGrid({ cameras, sites, live }: { cameras: PublicCamera[]; si
 
       <div className={`grid gap-2 ${layout.cols}`}>
         {visible.map((camera) => (
-          <CameraView key={camera.id} camera={camera} live={live} refreshMs={layout.size === 1 ? 1000 : 3000} />
+          <CameraView
+            key={camera.id}
+            camera={camera}
+            live={live}
+            quality={layout.size === 1 ? "main" : "sub"}
+            refreshMs={layout.size === 1 ? 1000 : 3000}
+          />
         ))}
       </div>
     </div>

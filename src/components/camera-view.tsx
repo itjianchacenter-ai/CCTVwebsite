@@ -2,19 +2,21 @@
 
 import Link from "next/link";
 import type { PublicCamera } from "@/lib/cameras";
-import { HlsPlayer } from "./hls-player";
+import { HlsPlayer, type StreamQuality } from "./hls-player";
 import { SnapshotImage } from "./snapshot-image";
 
-/** ช่องแสดงภาพกล้อง 1 ตัว: โหมด live ใช้สตรีม HLS, โหมด mock ใช้ภาพนิ่งรีเฟรช */
+/** ช่องแสดงภาพกล้อง 1 ตัว: โหมด live ใช้สตรีม HLS (grid ใช้ภาพย่อย "sub"), โหมด mock ใช้ภาพนิ่งรีเฟรช */
 export function CameraView({
   camera,
   live,
+  quality = "sub",
   refreshMs,
   controls,
   linkToDetail = true,
 }: {
   camera: PublicCamera;
   live: boolean;
+  quality?: StreamQuality;
   refreshMs?: number;
   controls?: boolean;
   linkToDetail?: boolean;
@@ -25,7 +27,7 @@ export function CameraView({
       {offline ? (
         <div className="grid h-full w-full place-items-center text-sm text-zinc-500">ไม่มีสัญญาณ</div>
       ) : live ? (
-        <HlsPlayer cameraId={camera.id} controls={controls} />
+        <HlsPlayer cameraId={camera.id} quality={quality} controls={controls} />
       ) : (
         <SnapshotImage cameraId={camera.id} alt={camera.name} refreshMs={refreshMs} />
       )}

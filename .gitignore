@@ -40,3 +40,7 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# MediaMTX config ที่มีรหัสกล้องจริง
+/gateway/mediamtx.yml
+/recordings/

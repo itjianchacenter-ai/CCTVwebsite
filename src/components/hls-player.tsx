@@ -2,15 +2,25 @@
 
 import { useEffect, useRef, useState } from "react";
 
-/** เล่น HLS ที่ proxy ผ่าน /api/stream/{id}/index.m3u8 (Safari เล่นเองได้, browser อื่นใช้ hls.js) */
-export function HlsPlayer({ cameraId, controls = false }: { cameraId: string; controls?: boolean }) {
+export type StreamQuality = "main" | "sub";
+
+/** เล่น HLS ที่ proxy ผ่าน /api/stream/{id}/{quality}/index.m3u8 (Safari เล่นเองได้, browser อื่นใช้ hls.js) */
+export function HlsPlayer({
+  cameraId,
+  quality = "main",
+  controls = false,
+}: {
+  cameraId: string;
+  quality?: StreamQuality;
+  controls?: boolean;
+}) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     const video = videoRef.current;
     if (!video) return;
-    const src = `/api/stream/${cameraId}/index.m3u8`;
+    const src = `/api/stream/${cameraId}/${quality}/index.m3u8`;
     let destroy: (() => void) | undefined;
     let cancelled = false;
 
@@ -37,7 +47,7 @@ export function HlsPlayer({ cameraId, controls = false }: { cameraId: string; co
       cancelled = true;
       destroy?.();
     };
-  }, [cameraId]);
+  }, [cameraId, quality]);
 
   return (
     <div className="relative h-full w-full bg-black">
