@@ -1,0 +1,15 @@
+# /etc/wireguard/wg0.conf บนเครื่องบันทึกที่สำนักงานใหญ่ (ฝั่งต่อออกไปหา droplet)
+# ต่อออกเอง → ไม่ต้องมี fixed IP / port forward สำหรับ tunnel นี้
+# สร้างคีย์:  wg genkey | tee privatekey | wg pubkey > publickey
+# เปิดใช้:   sudo systemctl enable --now wg-quick@wg0
+
+[Interface]
+Address = 10.98.0.2/30
+PrivateKey = <PRIVATE KEY ของเครื่องสำนักงานใหญ่>
+
+[Peer]
+# droplet ที่รันเว็บ
+PublicKey = <PUBLIC KEY ของ droplet>
+Endpoint = 152.42.189.19:51820
+AllowedIPs = 10.98.0.1/32
+PersistentKeepalive = 25

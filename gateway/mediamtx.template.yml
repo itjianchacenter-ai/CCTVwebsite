@@ -24,11 +24,12 @@ hlsAddress: :8888
 
 # ให้เฉพาะเครื่องที่รันเว็บ Next.js อ่านสตรีมได้ และห้ามคนอื่น publish เข้ามา
 # ถ้า Next.js อยู่คนละเครื่อง ให้ใส่ IP ของเครื่องนั้นใน ips
-# 172.30.0.0/24 = network ภายในของ docker-compose.yml
+# 172.30.0.0/24 = network ภายในของ docker-compose.yml (ติดตั้งเครื่องเดียว)
+# 10.98.0.1      = droplet ที่รันเว็บ ต่อเข้ามาทาง WireGuard (ติดตั้งแยก 2 เครื่อง, ดู deploy/)
 authInternalUsers:
   - user: any
     pass:
-    ips: ["127.0.0.1", "::1", "172.30.0.0/24"]
+    ips: ["127.0.0.1", "::1", "172.30.0.0/24", "10.98.0.1"]
     permissions:
       - action: read
       - action: playback

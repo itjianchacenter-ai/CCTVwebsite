@@ -1,0 +1,21 @@
+# เว็บ CCTV บน droplet (ติดตั้งแยก 2 เครื่อง)
+# รันจาก root ของ repo:
+#   docker compose -f deploy/droplet/docker-compose.yml up -d --build
+#
+# เปิด port 3000 เฉพาะ 127.0.0.1 → ให้ web server เดิมของ droplet (nginx ฯลฯ)
+# ส่งต่อ cctv.jianchatea.com มาที่นี่ (ดู deploy/droplet/nginx-cctv.conf)
+# ภาพสด/ย้อนหลังดึงจากเครื่องบันทึกที่สำนักงานใหญ่ผ่าน WireGuard (10.98.0.2)
+
+name: jiancha-cctv-web
+
+services:
+  web:
+    build: ../..
+    restart: unless-stopped
+    env_file: ../../.env.local
+    environment:
+      CCTV_MODE: live
+      STREAM_GATEWAY_URL: http://10.98.0.2:8888
+      PLAYBACK_URL: http://10.98.0.2:9996
+    ports:
+      - "127.0.0.1:3000:3000"

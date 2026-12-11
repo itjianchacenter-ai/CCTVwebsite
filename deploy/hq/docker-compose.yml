@@ -1,0 +1,19 @@
+# เครื่องบันทึกที่สำนักงานใหญ่ (ติดตั้งแยก 2 เครื่อง): MediaMTX อย่างเดียว
+# รันจาก root ของ repo:
+#   TAPO_USER=... TAPO_PASSWORD=... npm run gen:cameras
+#   RECORDINGS_DIR=/data/recordings docker compose -f deploy/hq/docker-compose.yml up -d
+#
+# ใช้ network ของเครื่องตรงๆ (host) เพื่อให้ MediaMTX เห็น IP จริงของ droplet (10.98.0.1)
+# ซึ่งได้รับสิทธิ์อ่านภาพใน authInternalUsers; เครื่องอื่นจะถูกปฏิเสธ
+# ควรเปิด port 8888/9996 ให้เฉพาะ wg0 ด้วย ufw (ดู README)
+
+name: jiancha-cctv-recorder
+
+services:
+  mediamtx:
+    image: bluenviron/mediamtx:1.22.1
+    restart: unless-stopped
+    network_mode: host
+    volumes:
+      - ../../gateway/mediamtx.yml:/mediamtx.yml:ro
+      - ${RECORDINGS_DIR:-../../recordings}:/recordings

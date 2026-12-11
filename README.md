@@ -164,9 +164,140 @@ MediaMTX บันทึกภาพ **720p (`stream2`)** ของทุกก�
 - server กลางต้องมีเน็ตขาเข้าอย่างน้อย 1 Gbps และ router ที่ Hub ต้องรองรับ VPN 66 tunnel พร้อมกัน
 - เก็บ `recordings/` ไว้บนดิสก์แยกจากระบบ ใช้ RAID และตั้ง alert เมื่อพื้นที่ใกล้เต็ม
 
-## ติดตั้งจริงบน server กลาง + โดเมน (cctv.jianchatea.com)
+## ติดตั้งจริง แบบแยก 2 เครื่อง: droplet + สำนักงานใหญ่ (ใช้แบบนี้)
 
-ใช้ Docker Compose (`docker-compose.yml`) รัน 3 ตัวบน server กลางเครื่องเดียว:
+`cctv.jianchatea.com` ชี้ไปที่ droplet เดิม `152.42.189.19` (DNS only) ซึ่งรันเว็บอื่นอยู่แล้ว
+จึงให้ droplet รันแค่เว็บ ส่วนการดึงภาพ/บันทึกอยู่ที่เครื่องบันทึกสำนักงานใหญ่ ต่อกันด้วย WireGuard
+
+```
+ ผู้ใช้ ──HTTPS──► droplet 152.42.189.19                        สำนักงานใหญ่
+                   nginx เดิม ─► web (127.0.0.1:3000)          MediaMTX + ดิสก์
+                                  │                                ▲
+                                  └── WireGuard 10.98.0.1 ◄────── 10.98.0.2 (ต่อออกไปเอง)
+                                                                   │ VPN
+                                                              สาขา 1–66
+```
+
+| เครื่อง | ไฟล์ | รันอะไร |
+| --- | --- | --- |
+| droplet | `deploy/droplet/` | เว็บ Next.js (port 3000 เปิดเฉพาะในเครื่อง), WireGuard ฝั่งรอรับ, config nginx |
+| สำนักงานใหญ่ | `deploy/hq/` | MediaMTX (ดึงภาพ / บันทึก / HLS / playback), WireGuard ฝั่งต่อออก |
+
+- ภาพวิ่งผ่าน tunnel **เฉพาะตอนมีคนเปิดดู** ภาพที่บันทึก 24 ชม. อยู่ที่สำนักงานใหญ่อย่างเดียว
+- เครื่องสำนักงานใหญ่ต่อ tunnel ออกไปหา droplet เอง → tunnel นี้ไม่ต้องใช้ fixed IP / port forward
+  (แต่ VPN จากสาขายังต้องเข้าที่สำนักงานใหญ่ ดูหัวข้อ VPN)
+- `10.98.0.0/30` ใช้เฉพาะ tunnel นี้ ไม่ชนกับแผน IP ของสาขา (`10.100.x.x`, `10.99.0.x`)
+
+### 1) WireGuard tunnel
+
+ทั้งสองเครื่อง:
+
+```bash
+sudo apt install -y wireguard
+```
+
+```bash
+wg genkey | sudo tee /etc/wireguard/privatekey | wg pubkey | sudo tee /etc/wireguard/publickey
+```
+
+- droplet: คัดลอก `deploy/droplet/wg0.conf.example` เป็น `/etc/wireguard/wg0.conf` ใส่ private key ของ droplet + public key ของสำนักงานใหญ่
+- สำนักงานใหญ่: คัดลอก `deploy/hq/wg0.conf.example` เป็น `/etc/wireguard/wg0.conf` ใส่ private key ของตัวเอง + public key ของ droplet
+
+droplet เปิด port ของ WireGuard:
+
+```bash
+sudo ufw allow 51820/udp
+```
+
+ทั้งสองเครื่อง เปิด tunnel (และเปิดเองทุกครั้งที่บูต):
+
+```bash
+sudo systemctl enable --now wg-quick@wg0
+```
+
+ทดสอบจาก droplet (ต้องตอบกลับ):
+
+```bash
+ping -c 3 10.98.0.2
+```
+
+### 2) เครื่องบันทึกที่สำนักงานใหญ่
+
+ตั้งดิสก์ตามหัวข้อ "เครื่องบันทึกที่สำนักงานใหญ่: PC + กล่องดิสก์" ก่อน แล้ว clone repo (ดูข้อ 3) และสร้าง config กล้อง
+(ใช้ Node ใน Docker ได้ ไม่ต้องติดตั้ง Node บนเครื่อง):
+
+```bash
+docker run --rm -v "$PWD":/app -w /app -e TAPO_USER=... -e TAPO_PASSWORD=... node:22-alpine node scripts/generate-cameras.mjs
+```
+
+```bash
+RECORDINGS_DIR=/data/recordings docker compose -f deploy/hq/docker-compose.yml up -d
+```
+
+ให้เข้า port ภาพ (8888 HLS, 9996 playback) ได้เฉพาะจาก tunnel:
+
+```bash
+sudo ufw allow in on wg0 to any port 8888,9996 proto tcp
+```
+
+MediaMTX เองก็อนุญาตให้อ่านภาพเฉพาะ `10.98.0.1` (droplet) และเครื่องตัวเอง — เครื่องอื่นได้ 401
+
+### 3) เว็บบน droplet
+
+```bash
+git clone https://github.com/itjianchacenter-ai/CCTVwebsite.git && cd CCTVwebsite
+```
+
+(ถ้า repo เป็น private ต้อง login GitHub หรือเพิ่ม deploy key ของเครื่องนั้นก่อน)
+
+```bash
+cp .env.example .env.local
+```
+
+แก้ `.env.local`: ใส่ `ADMIN_USERNAME`, `ADMIN_PASSWORD` และ `SESSION_SECRET` (สร้างด้วย `openssl rand -base64 32`)
+(ไม่ต้องตั้ง `CCTV_MODE` / `STREAM_GATEWAY_URL` / `PLAYBACK_URL` เพราะ compose ตั้งให้แล้ว)
+
+```bash
+docker compose -f deploy/droplet/docker-compose.yml up -d --build
+```
+
+ต่อเข้า nginx เดิมของ droplet + ขอ HTTPS:
+
+```bash
+sudo cp deploy/droplet/nginx-cctv.conf /etc/nginx/sites-available/cctv
+```
+
+```bash
+sudo ln -s /etc/nginx/sites-available/cctv /etc/nginx/sites-enabled/cctv
+```
+
+```bash
+sudo nginx -t && sudo systemctl reload nginx
+```
+
+```bash
+sudo certbot --nginx -d cctv.jianchatea.com
+```
+
+ถ้า droplet ใช้ Caddy แทน nginx ให้เพิ่มใน Caddyfile เดิม:
+
+```
+cctv.jianchatea.com {
+	reverse_proxy 127.0.0.1:3000 {
+		flush_interval -1
+	}
+}
+```
+
+เปิด `https://cctv.jianchatea.com` แล้วดูป้ายมุมบน: **VPN เชื่อมต่อแล้ว** = droplet คุยกับเครื่องสำนักงานใหญ่ผ่าน tunnel ได้
+
+**อัปเดตเว็บ / แก้รายการกล้อง:** แก้ `data/cameras.csv` → push → แล้วรันทั้งสองเครื่อง
+(droplet: `git pull && docker compose -f deploy/droplet/docker-compose.yml up -d --build`,
+สำนักงานใหญ่: `git pull` → รันคำสั่งสร้าง config ในข้อ 2 → `docker compose -f deploy/hq/docker-compose.yml restart`)
+
+## ติดตั้งจริง แบบเครื่องเดียว (ทางเลือก)
+
+ถ้าเว็บกับเครื่องบันทึกอยู่เครื่องเดียวกัน ใช้ Docker Compose (`docker-compose.yml`) รัน 3 ตัว:
 
 | service | หน้าที่ | เปิดออก internet |
 | --- | --- | --- |
@@ -315,7 +446,9 @@ scripts/
   generate-cameras.mjs     ตรวจ CSV แล้วสร้าง config ของเว็บและ MediaMTX
 Dockerfile                 image ของเว็บ (Next.js standalone)
 docker-compose.yml         web + mediamtx + caddy สำหรับ server กลาง
-deploy/Caddyfile           HTTPS + reverse proxy ของโดเมน
+deploy/Caddyfile           HTTPS + reverse proxy ของโดเมน (แบบเครื่องเดียว)
+deploy/droplet/            เว็บบน droplet: compose, config nginx, WireGuard
+deploy/hq/                 เครื่องบันทึกสำนักงานใหญ่: compose MediaMTX, WireGuard
 ```
 
 ## สิ่งที่ยังต้องทำต่อ

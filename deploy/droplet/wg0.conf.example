@@ -1,0 +1,14 @@
+# /etc/wireguard/wg0.conf บน droplet (ฝั่งรอรับการเชื่อมต่อ)
+# สร้างคีย์:  wg genkey | tee privatekey | wg pubkey > publickey
+# เปิดใช้:   sudo systemctl enable --now wg-quick@wg0
+# firewall:  sudo ufw allow 51820/udp
+
+[Interface]
+Address = 10.98.0.1/30
+ListenPort = 51820
+PrivateKey = <PRIVATE KEY ของ droplet>
+
+[Peer]
+# เครื่องบันทึกที่สำนักงานใหญ่
+PublicKey = <PUBLIC KEY ของเครื่องสำนักงานใหญ่>
+AllowedIPs = 10.98.0.2/32
