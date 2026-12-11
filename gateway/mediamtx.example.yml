@@ -47,8 +47,8 @@ pathDefaults:
   recordPath: /recordings/%path/%Y-%m-%d_%H-%M-%S-%f
   recordFormat: fmp4
   recordSegmentDuration: 1h
-  # เก็บย้อนหลัง 30 วัน: ดิสก์ต้องพอ (ดูวิธีคำนวณใน README)
-  recordDeleteAfter: 30d
+  # เก็บย้อนหลัง 60 วัน: ดิสก์ต้องพอ (ดูวิธีคำนวณใน README)
+  recordDeleteAfter: 60d
 
 paths:
   # ประตูหน้า (สำนักงานใหญ่)
