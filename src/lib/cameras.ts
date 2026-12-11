@@ -10,6 +10,11 @@ export function getCamera(id: string): Camera | undefined {
   return cameras.find((c) => c.id === id);
 }
 
+/** path บน MediaMTX ที่บันทึกภาพของกล้องนี้ไว้ (ใช้กับ playback) */
+export function recordingPath(c: Camera): string {
+  return c.recordQuality === "main" ? c.streamPath : (c.subStreamPath ?? c.streamPath);
+}
+
 export function listSites(): string[] {
   return [...new Set(cameras.map((c) => c.site))];
 }

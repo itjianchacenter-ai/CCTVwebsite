@@ -1,4 +1,4 @@
-import { getCamera } from "@/lib/cameras";
+import { getCamera, recordingPath } from "@/lib/cameras";
 import { getConfig } from "@/lib/config";
 
 const MAX_DURATION = 3600;
@@ -23,7 +23,7 @@ export async function GET(req: Request, ctx: RouteContext<"/api/playback/[id]/vi
   }
 
   const target = new URL(`${playbackUrl}/get`);
-  target.searchParams.set("path", camera.streamPath);
+  target.searchParams.set("path", recordingPath(camera));
   target.searchParams.set("start", start.toISOString());
   target.searchParams.set("duration", String(duration));
   target.searchParams.set("format", "fmp4");

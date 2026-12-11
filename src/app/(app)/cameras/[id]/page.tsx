@@ -30,7 +30,7 @@ export default async function CameraDetailPage({ params }: PageProps<"/cameras/[
     ["รุ่น", camera.model],
     ["ความละเอียด", camera.resolution],
     ["Stream path", <span key="sp" className="font-mono text-xs">{camera.streamPath}</span>],
-    ["บันทึกภาพ", camera.recording ? "เปิด" : "ปิด"],
+    ["บันทึกที่ server กลาง", camera.recordQuality === "main" ? "2K (stream1)" : camera.recordQuality === "sub" ? "720p (stream2)" : "ปิด"],
   ];
 
   return (

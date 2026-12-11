@@ -1,4 +1,4 @@
-import { getCamera } from "@/lib/cameras";
+import { getCamera, recordingPath } from "@/lib/cameras";
 import { getConfig } from "@/lib/config";
 import { isValidDate, listRecordings, mockRecordings } from "@/lib/playback";
 
@@ -18,7 +18,7 @@ export async function GET(req: Request, ctx: RouteContext<"/api/playback/[id]/li
   if (!playbackUrl) return Response.json({ error: "ยังไม่ได้ตั้งค่า PLAYBACK_URL" }, { status: 503, headers });
 
   try {
-    const spans = await listRecordings(playbackUrl, camera.streamPath, date);
+    const spans = await listRecordings(playbackUrl, recordingPath(camera), date);
     return Response.json({ mock: false, spans }, { headers });
   } catch {
     return Response.json({ error: "เชื่อมต่อ playback server ไม่ได้" }, { status: 502, headers });

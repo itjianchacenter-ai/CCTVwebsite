@@ -29,6 +29,8 @@ export type Camera = {
   /** สถานะตัวอย่าง: ในโหมด live ควรแทนด้วยผลตรวจจริงจาก gateway/NVR */
   status: CameraStatus;
   recording: boolean;
+  /** ภาพที่บันทึกที่ server กลาง: sub = stream2 720p, main = stream1 2K */
+  recordQuality?: "main" | "sub";
 };
 
 export const cameras: Camera[] = generatedCameras;

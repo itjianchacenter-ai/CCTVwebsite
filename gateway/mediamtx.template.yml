@@ -35,13 +35,14 @@ playback: true
 playbackAddress: :9996
 
 pathDefaults:
-  # ภาพย่อย (-sub): ดึงจากกล้องเฉพาะตอนมีคนดู → ไม่กิน upload ของสาขาตลอดเวลา
+  # ค่าเริ่มต้น: ดึงภาพจากกล้องเฉพาะตอนมีคนดู → ไม่กิน upload ของสาขา
+  # path ที่บันทึก (ปกติคือ -sub = stream2 720p) จะถูกตั้ง sourceOnDemand: false ให้ดึงตลอดเวลา
   sourceOnDemand: true
   sourceOnDemandCloseAfter: 30s
   # ใช้ TCP เสถียรกว่า UDP เมื่อวิ่งผ่าน VPN
   rtspTransport: tcp
 
-  # การบันทึก: เปิดเฉพาะภาพหลัก (ดู paths ด้านล่าง)
+  # การบันทึก: เปิดเฉพาะ path ที่กำหนดใน data/cameras.csv (คอลัมน์ record = sub / main / no)
   record: false
   recordPath: /recordings/%path/%Y-%m-%d_%H-%M-%S-%f
   recordFormat: fmp4

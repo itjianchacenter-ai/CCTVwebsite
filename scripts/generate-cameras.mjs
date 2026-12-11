@@ -23,8 +23,8 @@ const args = process.argv.slice(2);
 const checkOnly = args.includes("--check");
 const dataDir = resolve(ROOT, args.includes("--data") ? args[args.indexOf("--data") + 1] : "data");
 
-/** bitrate โดยประมาณของภาพหลัก Tapo 2K (ใช้ประมาณ upload/ดิสก์เท่านั้น) */
-const EST_MBPS = 2;
+/** bitrate โดยประมาณ (ใช้คำนวณ upload/ดิสก์เท่านั้น: วัดค่าจริงแล้วแก้ตรงนี้) */
+const EST_MBPS = { main: 2, sub: 0.75 }; // main = stream1 2K, sub = stream2 720p
 const RETENTION_DAYS = 60;
 const RESOLUTIONS = { "Tapo C520WS": "2560×1440" };
 
@@ -147,9 +147,11 @@ const seenMac = new Map();
 for (const c of cameraRows) {
   const f = "cameras.csv";
   const enabled = (c.enabled || "yes").toLowerCase();
-  const record = (c.record || "yes").toLowerCase();
+  // record: sub = บันทึก stream2 720p (ค่าเริ่มต้น), main = บันทึก stream1 2K, no = ไม่บันทึก (yes = sub)
+  let record = (c.record || "sub").toLowerCase();
+  if (record === "yes") record = "sub";
   if (!["yes", "no"].includes(enabled)) err(f, c.line, `enabled ต้องเป็น yes หรือ no (ได้ "${c.enabled}")`);
-  if (!["yes", "no"].includes(record)) err(f, c.line, `record ต้องเป็น yes หรือ no (ได้ "${c.record}")`);
+  if (!["sub", "main", "no"].includes(record)) err(f, c.line, `record ต้องเป็น sub, main หรือ no (ได้ "${c.record}")`);
 
   if (!/^[a-z0-9][a-z0-9-]{0,62}$/.test(c.camera_id) || c.camera_id.endsWith("-sub"))
     err(f, c.line, `camera_id "${c.camera_id}" ใช้ได้เฉพาะ a-z 0-9 และ - (ห้ามลงท้าย -sub)`);
@@ -181,7 +183,7 @@ for (const c of cameraRows) {
     c.mac = mac;
   }
 
-  if (enabled === "yes") cameras.push({ ...c, siteName: site?.site_name ?? c.site_code, record: record === "yes" });
+  if (enabled === "yes") cameras.push({ ...c, siteName: site?.site_name ?? c.site_code, record: record === "no" ? null : record });
 }
 
 for (const w of warnings) console.warn(`⚠ ${w}`);
@@ -194,16 +196,18 @@ if (errors.length) {
 // ---------------------------------------------------------------- summary
 
 const recorded = cameras.filter((c) => c.record);
+const count = (q) => recorded.filter((c) => c.record === q).length;
 const perSite = new Map();
-for (const c of cameras) perSite.set(c.site_code, (perSite.get(c.site_code) ?? 0) + 1);
-const maxPerSite = Math.max(0, ...perSite.values());
-const totalMbps = recorded.length * EST_MBPS;
-const storageTb = (recorded.length * EST_MBPS * 10.8 * RETENTION_DAYS) / 1000;
+for (const c of cameras) if (c.record) perSite.set(c.site_code, (perSite.get(c.site_code) ?? 0) + EST_MBPS[c.record]);
+const maxSiteMbps = Math.max(0, ...perSite.values());
+const totalMbps = recorded.reduce((sum, c) => sum + EST_MBPS[c.record], 0);
+const storageTb = (totalMbps * 10.8 * RETENTION_DAYS) / 1000;
 
-console.log(`✓ ${sites.size} วง IP, กล้องที่เปิดใช้ ${cameras.length} ตัว ใน ${perSite.size} สาขา (บันทึก ${recorded.length} ตัว)`);
-console.log(`  ประมาณการที่ ${EST_MBPS} Mbps/กล้อง:`);
-console.log(`  - upload สาขาที่มีกล้องมากสุด (${maxPerSite} ตัว): ~${maxPerSite * EST_MBPS} Mbps`);
-console.log(`  - download รวมที่ server กลาง: ~${totalMbps} Mbps (${(totalMbps / 1000).toFixed(2)} Gbps)`);
+console.log(`✓ ${sites.size} วง IP, กล้องที่เปิดใช้ ${cameras.length} ตัว ใน ${new Set(cameras.map((c) => c.site_code)).size} สาขา`);
+console.log(`  บันทึกที่ server กลาง: 720p (sub) ${count("sub")} ตัว, 2K (main) ${count("main")} ตัว, ไม่บันทึก ${cameras.length - recorded.length} ตัว`);
+console.log(`  ประมาณการ (sub ${EST_MBPS.sub} Mbps, main ${EST_MBPS.main} Mbps ต่อกล้อง):`);
+console.log(`  - upload ต่อเนื่องของสาขาที่มากสุด: ~${maxSiteMbps.toFixed(1)} Mbps (+${EST_MBPS.main} Mbps ต่อกล้องที่มีคนเปิดดู 2K)`);
+console.log(`  - download รวมที่ server กลาง: ~${totalMbps.toFixed(0)} Mbps`);
 console.log(`  - ดิสก์สำหรับเก็บ ${RETENTION_DAYS} วัน: ~${storageTb.toFixed(0)} TB`);
 
 if (checkOnly) process.exit(0);
@@ -216,7 +220,7 @@ const tsLines = cameras.map(
     `  { id: ${esc(c.camera_id)}, name: ${esc(c.camera_name)}, siteCode: ${esc(c.site_code)}, site: ${esc(c.siteName)}, ` +
     `location: ${esc(c.location)}, ip: ${esc(c.ip)}, ${c.mac ? `mac: ${esc(c.mac)}, ` : ""}model: ${esc(c.model || "-")}, ` +
     `resolution: ${esc(RESOLUTIONS[c.model] ?? "-")}, streamPath: ${esc(c.camera_id)}, subStreamPath: ${esc(`${c.camera_id}-sub`)}, ` +
-    `status: "online", recording: ${c.record} },`,
+    `status: "online", recording: ${Boolean(c.record)}${c.record ? `, recordQuality: ${esc(c.record)}` : ""} },`,
 );
 writeFileSync(
   join(ROOT, "src/config/cameras.generated.ts"),
@@ -230,13 +234,16 @@ const pass = process.env.TAPO_PASSWORD;
 const cred = user && pass ? `${encodeURIComponent(user)}:${encodeURIComponent(pass)}` : "TAPO_USER:TAPO_PASSWORD";
 const template = readFileSync(join(ROOT, "gateway/mediamtx.template.yml"), "utf8");
 const paths = cameras.map((c) => {
-  const main = [`  ${c.camera_id}:`, `    source: rtsp://${cred}@${c.ip}:554/stream1`];
-  if (c.record) main.push("    sourceOnDemand: false", "    record: true");
+  // path ที่บันทึกจะดึงภาพตลอดเวลา (sourceOnDemand: false) ส่วนอีก path ดึงเฉพาะตอนมีคนดู
+  const recordLines = ["    sourceOnDemand: false", "    record: true"];
   return [
     `  # ${c.siteName} / ${c.camera_name}${c.location ? ` (${c.location})` : ""}`.replace(/\s+/g, " ").replace(/^ /, "  "),
-    ...main,
+    `  ${c.camera_id}:`,
+    `    source: rtsp://${cred}@${c.ip}:554/stream1`,
+    ...(c.record === "main" ? recordLines : []),
     `  ${c.camera_id}-sub:`,
     `    source: rtsp://${cred}@${c.ip}:554/stream2`,
+    ...(c.record === "sub" ? recordLines : []),
   ].join("\n");
 });
 writeFileSync(
