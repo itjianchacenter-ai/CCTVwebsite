@@ -171,7 +171,7 @@ MediaMTX บันทึกภาพ **720p (`stream2`)** ของทุกก�
 
 ```
  ผู้ใช้ ──HTTPS──► droplet 152.42.189.19                        สำนักงานใหญ่
-                   nginx เดิม ─► web (127.0.0.1:3000)          MediaMTX + ดิสก์
+                   nginx เดิม ─► web (127.0.0.1:3100)          MediaMTX + ดิสก์
                                   │                                ▲
                                   └── WireGuard 10.98.0.1 ◄────── 10.98.0.2 (ต่อออกไปเอง)
                                                                    │ VPN
@@ -180,7 +180,7 @@ MediaMTX บันทึกภาพ **720p (`stream2`)** ของทุกก�
 
 | เครื่อง | ไฟล์ | รันอะไร |
 | --- | --- | --- |
-| droplet | `deploy/droplet/` | เว็บ Next.js (port 3000 เปิดเฉพาะในเครื่อง), WireGuard ฝั่งรอรับ, config nginx |
+| droplet | `deploy/droplet/` | เว็บ Next.js (port 3100 เปิดเฉพาะในเครื่อง), WireGuard ฝั่งรอรับ, config nginx |
 | สำนักงานใหญ่ | `deploy/hq/` | MediaMTX (ดึงภาพ / บันทึก / HLS / playback), WireGuard ฝั่งต่อออก |
 
 - ภาพวิ่งผ่าน tunnel **เฉพาะตอนมีคนเปิดดู** ภาพที่บันทึก 24 ชม. อยู่ที่สำนักงานใหญ่อย่างเดียว
@@ -261,6 +261,8 @@ cp .env.example .env.local
 docker compose -f deploy/droplet/docker-compose.yml up -d --build
 ```
 
+เว็บเปิดที่ `127.0.0.1:3100` (droplet นี้มีโปรแกรมอื่นใช้ 3000 อยู่แล้ว) ถ้า 3100 ไม่ว่าง ใส่ `CCTV_PORT=...` หน้าคำสั่ง แล้วแก้ `proxy_pass` ใน `nginx-cctv.conf` ให้ตรงกัน
+
 ถ้ายังไม่มีเครื่องบันทึกที่สำนักงานใหญ่ เปิดเว็บด้วยภาพจำลองไปก่อนได้ (พร้อมแล้วค่อยรันคำสั่งด้านบนใหม่):
 
 ```bash
@@ -289,7 +291,7 @@ sudo certbot --nginx -d cctv.jianchatea.com
 
 ```
 cctv.jianchatea.com {
-	reverse_proxy 127.0.0.1:3000 {
+	reverse_proxy 127.0.0.1:3100 {
 		flush_interval -1
 	}
 }
