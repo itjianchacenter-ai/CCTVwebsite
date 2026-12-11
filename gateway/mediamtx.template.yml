@@ -13,18 +13,22 @@
 logLevel: info
 
 # ปิด protocol ที่ไม่ใช้ เปิดเฉพาะ HLS ให้ Next.js ดึง
+# (rtsp: false ปิดเฉพาะ RTSP server ของ MediaMTX เอง ยังดึง RTSP จากกล้องได้ตามปกติ)
+rtsp: false
 rtmp: false
 webrtc: false
 srt: false
+moq: false
 hls: true
 hlsAddress: :8888
 
 # ให้เฉพาะเครื่องที่รันเว็บ Next.js อ่านสตรีมได้ และห้ามคนอื่น publish เข้ามา
 # ถ้า Next.js อยู่คนละเครื่อง ให้ใส่ IP ของเครื่องนั้นใน ips
+# 172.30.0.0/24 = network ภายในของ docker-compose.yml
 authInternalUsers:
   - user: any
     pass:
-    ips: ["127.0.0.1", "::1"]
+    ips: ["127.0.0.1", "::1", "172.30.0.0/24"]
     permissions:
       - action: read
       - action: playback
@@ -44,7 +48,7 @@ pathDefaults:
 
   # การบันทึก: เปิดเฉพาะ path ที่กำหนดใน data/cameras.csv (คอลัมน์ record = sub / main / no)
   record: false
-  recordPath: /recordings/%path/%Y-%m-%d_%H-%M-%S-%f
+  recordPath: /recordings/%path/%Y-%m-%d_%H-%M-%S-%f_%z
   recordFormat: fmp4
   recordSegmentDuration: 1h
   # เก็บย้อนหลัง 60 วัน: ดิสก์ต้องพอ (ดูวิธีคำนวณใน README)

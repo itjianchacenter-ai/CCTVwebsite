@@ -24,7 +24,13 @@ export async function listRecordings(playbackUrl: string, path: string, date: st
   url.searchParams.set("end", end.toISOString());
 
   const res = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(10_000) });
-  if (res.status === 404) return []; // ไม่มีไฟล์บันทึกในช่วงนี้
+  if (res.status === 404) return []; // "no recording segments found"
+  if (res.status === 400) {
+    // MediaMTX ตอบ 400 เมื่อยังไม่เคยบันทึกกล้องนี้เลย (ยังไม่มีโฟลเดอร์) หรือ path ไม่อยู่ใน config
+    const { error = "" } = (await res.json().catch(() => ({}))) as { error?: string };
+    if (/no such file|no recording/i.test(error)) return [];
+    throw new Error(`playback list failed: ${error || res.status}`);
+  }
   if (!res.ok) throw new Error(`playback list failed: ${res.status}`);
   const spans = (await res.json()) as { start: string; duration: number }[];
   return spans.map(({ start, duration }) => ({ start, duration }));
