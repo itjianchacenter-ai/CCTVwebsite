@@ -44,3 +44,6 @@ next-env.d.ts
 # MediaMTX config ที่มีรหัสกล้องจริง
 /gateway/mediamtx.yml
 /recordings/
+
+# บัญชีผู้ใช้ของเว็บ + คีย์เซ็น session (CCTV_DATA_DIR)
+/.data/

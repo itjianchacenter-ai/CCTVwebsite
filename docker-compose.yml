@@ -1,8 +1,8 @@
 # Jiancha CCTV — ติดตั้งบน server กลาง (เครื่องที่ต่อ VPN ไปทุกสาขา)
 #
-#   1. cp .env.example .env.local  แล้วใส่ ADMIN_USERNAME / ADMIN_PASSWORD / SESSION_SECRET
-#   2. TAPO_USER=... TAPO_PASSWORD=... npm run gen:cameras   (สร้าง gateway/mediamtx.yml)
-#   3. docker compose up -d --build
+#   1. TAPO_USER=... TAPO_PASSWORD=... npm run gen:cameras   (สร้าง gateway/mediamtx.yml)
+#   2. docker compose up -d --build
+#   3. เปิดเว็บครั้งแรก → ตั้งชื่อผู้ใช้/รหัสผ่านผู้ดูแลในหน้าเว็บได้เลย (ไม่ต้องแก้ไฟล์ .env)
 #
 # มีแค่ Caddy ที่เปิด port ออก internet (80/443); web และ MediaMTX อยู่ใน network ภายใน
 
@@ -12,11 +12,16 @@ services:
   web:
     build: .
     restart: unless-stopped
-    env_file: .env.local
+    env_file:
+      - path: .env.local
+        required: false
     environment:
       CCTV_MODE: live
       STREAM_GATEWAY_URL: http://mediamtx:8888
       PLAYBACK_URL: http://mediamtx:9996
+    volumes:
+      # บัญชีผู้ใช้ของเว็บ (ตั้งจากหน้า "ตั้งค่า") เก็บที่นี่
+      - cctv_data:/data
     depends_on:
       - mediamtx
     networks: [cctv]
@@ -55,5 +60,6 @@ networks:
         - subnet: 172.30.0.0/24
 
 volumes:
+  cctv_data:
   caddy_data:
   caddy_config:

@@ -7,3 +7,4 @@ recordings
 gateway/mediamtx.yml
 deploy
 *.log
+.data

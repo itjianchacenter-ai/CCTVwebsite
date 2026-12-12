@@ -1,18 +1,27 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { SESSION_COOKIE, verifySessionToken } from "@/lib/session";
+import { needsSetup } from "@/lib/users";
 
-/** บังคับ login ทุกหน้า ยกเว้น /login และไฟล์ static */
+/**
+ * บังคับ login ทุกหน้า ยกเว้น /login, /setup และไฟล์ static
+ * ถ้ายังไม่มีบัญชีใดเลย จะพาไปหน้า /setup เพื่อสร้างผู้ดูแลคนแรก
+ */
 export function proxy(request: NextRequest) {
+  const { pathname } = request.nextUrl;
+  const redirectTo = (path: string) => NextResponse.redirect(new URL(path, request.url));
+
+  if (pathname === "/setup") return needsSetup() ? NextResponse.next() : redirectTo("/login");
+  if (pathname === "/login") return needsSetup() ? redirectTo("/setup") : NextResponse.next();
+
   const session = verifySessionToken(request.cookies.get(SESSION_COOKIE)?.value);
   if (session) return NextResponse.next();
 
-  if (request.nextUrl.pathname.startsWith("/api/")) {
+  if (pathname.startsWith("/api/")) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
-  const loginUrl = new URL("/login", request.url);
-  return NextResponse.redirect(loginUrl);
+  return redirectTo(needsSetup() ? "/setup" : "/login");
 }
 
 export const config = {
-  matcher: ["/((?!login|_next/static|_next/image|favicon.ico).*)"],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
 };

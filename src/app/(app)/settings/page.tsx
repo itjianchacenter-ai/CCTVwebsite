@@ -1,9 +1,13 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { PageHeader, Skeleton } from "@/components/page-header";
+import { AddUserForm, ChangePasswordForm, UserRow } from "@/components/user-admin";
 import { VpnCard } from "@/components/vpn-status";
+import { getCurrentUser } from "@/lib/auth";
 import { listCameras } from "@/lib/cameras";
 import { getRuntimeConfig } from "@/lib/config";
+import { listPublicUsers } from "@/lib/users";
+import { ROLE_LABELS } from "@/lib/users-shared";
 
 export const metadata: Metadata = { title: "ตั้งค่า" };
 
@@ -28,13 +32,54 @@ async function ConfigTable() {
   );
 }
 
+const CARD = "rounded-xl border border-white/10 bg-zinc-900 p-5";
+
+/** บัญชีของฉัน + (เฉพาะผู้ดูแล) รายชื่อผู้ใช้ทั้งหมด */
+async function Accounts() {
+  const me = await getCurrentUser();
+  if (!me) return null;
+  const users = me.role === "admin" ? listPublicUsers() : [];
+
+  return (
+    <>
+      <section className={CARD}>
+        <h2 className="text-base font-semibold">บัญชีของฉัน</h2>
+        <p className="mb-4 mt-1 text-sm text-zinc-400">
+          เข้าระบบด้วยชื่อ <span className="font-mono text-zinc-200">{me.username}</span> · สิทธิ์ {ROLE_LABELS[me.role]}
+        </p>
+        <ChangePasswordForm />
+      </section>
+
+      {me.role === "admin" && (
+        <section className={`${CARD} mt-6`}>
+          <h2 className="text-base font-semibold">ผู้ใช้</h2>
+          <p className="mb-4 mt-1 text-sm text-zinc-400">ทั้งหมด {users.length} บัญชี</p>
+          <ul className="mb-6 divide-y divide-white/5 rounded-lg border border-white/10">
+            {users.map((u) => (
+              <UserRow key={u.username} user={u} isSelf={u.username === me.username} />
+            ))}
+          </ul>
+          <h3 className="mb-3 text-sm font-semibold">เพิ่มผู้ใช้</h3>
+          <AddUserForm />
+        </section>
+      )}
+    </>
+  );
+}
+
 export default function SettingsPage() {
   return (
     <>
-      <PageHeader title="ตั้งค่า" description="ค่าระบบอ่านจากไฟล์ .env.local (แก้แล้วต้อง restart server)" />
+      <PageHeader title="ตั้งค่า" description="บัญชีผู้ใช้ รหัสผ่าน และค่าการเชื่อมต่อของระบบ" />
 
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="lg:col-span-2">
+          <Suspense fallback={<Skeleton className="h-48" />}>
+            <Accounts />
+          </Suspense>
+
+          <h2 className="mb-2 mt-8 text-base font-semibold">ค่าระบบ</h2>
+          <p className="mb-3 text-sm text-zinc-400">อ่านจากไฟล์ .env.local (แก้แล้วต้อง restart server)</p>
           <Suspense fallback={<Skeleton className="h-36" />}>
             <ConfigTable />
           </Suspense>

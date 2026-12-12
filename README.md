@@ -10,20 +10,45 @@ cp .env.example .env.local   # แก้ค่าตามระบบจริ�
 npm run dev                  # http://localhost:3000
 ```
 
-ตอนรันแบบ dev ถ้าไม่ได้ตั้งค่าบัญชีไว้ จะ login ด้วย `admin` / `admin` ได้
-ส่วนตอนใช้งานจริง (`npm run build && npm start`) **ต้อง**ตั้ง `ADMIN_USERNAME`, `ADMIN_PASSWORD` และ `SESSION_SECRET`
+เปิดเว็บครั้งแรกจะเจอหน้า **ตั้งค่าครั้งแรก** ให้สร้างบัญชีผู้ดูแล (ชื่อผู้ใช้ + รหัสผ่าน) ในเบราว์เซอร์ได้เลย ไม่ต้องแก้ไฟล์ `.env`
+
+## บัญชีผู้ใช้ (หลังบ้าน)
+
+จัดการทั้งหมดได้ที่หน้า **ตั้งค่า** ของเว็บ:
+
+- **บัญชีของฉัน**: เปลี่ยนรหัสผ่านของตัวเอง (เครื่องอื่นที่ login ค้างไว้จะหลุดทันที)
+- **ผู้ใช้** (เฉพาะผู้ดูแล): เพิ่มผู้ใช้, ตั้งรหัสผ่านใหม่ให้คนอื่น, ลบผู้ใช้
+- สิทธิ์มี 2 แบบ: **ผู้ดูแล** (จัดการผู้ใช้ได้) และ **ผู้ดู** (ดูกล้องสด/ย้อนหลังได้อย่างเดียว)
+
+ข้อมูลบัญชีเก็บในโฟลเดอร์ `CCTV_DATA_DIR` (ค่าเริ่มต้น `.data/`; ใน Docker คือ volume `cctv_data` ที่ mount เป็น `/data`):
+`users.json` (รหัสผ่านเก็บเป็น hash ด้วย scrypt) และ `session-secret` (คีย์เซ็น cookie ที่ระบบสร้างเอง)
+**สำรองโฟลเดอร์นี้ไว้ด้วย** และอย่าลบ volume ถ้าไม่อยากตั้งบัญชีใหม่ทั้งหมด
+
+หลัง deploy ครั้งแรกให้เปิดเว็บแล้วสร้างบัญชีผู้ดูแล**ทันที** เพราะหน้าตั้งค่าครั้งแรกเปิดให้คนแรกที่เข้ามาสร้างได้ (เมื่อมีบัญชีแล้วหน้านี้จะปิดเอง)
+
+**ลืมรหัสผ่านผู้ดูแล** (ไม่มีผู้ดูแลคนอื่นช่วยตั้งให้): ใส่บัญชีกู้ระบบใน `.env.local` โดยใช้**ชื่อที่ยังไม่มีในระบบ**
+
+```bash
+ADMIN_USERNAME=rescue
+ADMIN_PASSWORD=<รหัสผ่านชั่วคราว>
+```
+
+restart เว็บ → login ด้วยบัญชีนี้ → ไปหน้า ตั้งค่า ตั้งรหัสผ่านใหม่ให้บัญชีเดิม → ลบ 2 บรรทัดนั้นออกแล้ว restart อีกครั้ง
+
+`SESSION_SECRET` ไม่ต้องตั้งก็ได้ (ระบบสร้างเอง) ตั้งเฉพาะเมื่ออยากกำหนดคีย์เอง
 
 ## หน้าเว็บ
 
 | Path | หน้า |
 | --- | --- |
+| `/setup` | ตั้งค่าครั้งแรก: สร้างบัญชีผู้ดูแล (เปิดได้เฉพาะตอนยังไม่มีบัญชี) |
 | `/login` | เข้าสู่ระบบ |
 | `/` | ภาพรวม: สถานะ VPN, จำนวนกล้อง, เหตุการณ์ล่าสุด |
 | `/live` | ดูสดแบบ grid 1/4/9/16 ช่อง กรองตามสถานที่ได้ |
 | `/cameras`, `/cameras/[id]` | รายการกล้องและรายละเอียดของแต่ละตัว |
 | `/playback` | ดูย้อนหลัง: เลือกกล้องและวันที่ คลิกไทม์ไลน์เพื่อเล่นภาพที่บันทึกไว้ |
 | `/events` | เหตุการณ์และการแจ้งเตือน |
-| `/settings` | ค่าระบบและวิธีเชื่อมต่อ VPN |
+| `/settings` | บัญชีของฉัน, จัดการผู้ใช้ (ผู้ดูแล), ค่าระบบและวิธีเชื่อมต่อ VPN |
 
 ## การเชื่อมต่อกล้องผ่าน VPN
 
@@ -250,12 +275,8 @@ git clone https://github.com/itjianchacenter-ai/CCTVwebsite.git && cd CCTVwebsit
 
 (ถ้า repo เป็น private ต้อง login GitHub หรือเพิ่ม deploy key ของเครื่องนั้นก่อน)
 
-```bash
-cp .env.example .env.local
-```
-
-แก้ `.env.local`: ใส่ `ADMIN_USERNAME`, `ADMIN_PASSWORD` และ `SESSION_SECRET` (สร้างด้วย `openssl rand -base64 32`)
-(ไม่ต้องตั้ง `CCTV_MODE` / `STREAM_GATEWAY_URL` / `PLAYBACK_URL` เพราะ compose ตั้งให้แล้ว)
+ไม่ต้องสร้างไฟล์ `.env.local` ก็ได้: compose ตั้ง `CCTV_MODE` / `STREAM_GATEWAY_URL` / `PLAYBACK_URL` ให้แล้ว
+และบัญชีผู้ดูแลตั้งจากหน้าเว็บตอนเปิดครั้งแรก (ดูหัวข้อ "บัญชีผู้ใช้")
 
 ```bash
 docker compose -f deploy/droplet/docker-compose.yml up -d --build
@@ -314,7 +335,6 @@ cctv.jianchatea.com {
 | `mediamtx` | ดึงภาพจากกล้องผ่าน VPN, ทำ HLS, บันทึกภาพ, playback | ไม่เปิด |
 
 ```bash
-cp .env.example .env.local           # ใส่ ADMIN_USERNAME / ADMIN_PASSWORD / SESSION_SECRET
 TAPO_USER=... TAPO_PASSWORD=... npm run gen:cameras
 RECORDINGS_DIR=/data/recordings CCTV_DOMAIN=cctv.jianchatea.com docker compose up -d --build
 ```
@@ -441,9 +461,12 @@ src/
   proxy.ts                 ตรวจ session ก่อนเข้าทุกหน้า (Next 16 ใช้ proxy.ts แทน middleware)
   config/cameras.ts        type ของกล้อง (ข้อมูลมาจาก cameras.generated.ts ซึ่งสร้างจาก CSV)
   lib/                     config, session, gateway health, ข้อมูลกล้อง/เหตุการณ์
-  components/              sidebar, สถานะ VPN, ตัวเล่น HLS, live grid
+  lib/users.ts             บัญชีผู้ใช้ (ไฟล์ users.json ใน CCTV_DATA_DIR, hash รหัสผ่านด้วย scrypt)
+  components/              sidebar, สถานะ VPN, ตัวเล่น HLS, live grid, ฟอร์มจัดการผู้ใช้
   app/(app)/...            หน้าที่ต้อง login
+  app/setup/               หน้าตั้งค่าครั้งแรก (สร้างบัญชีผู้ดูแล)
   app/login/               หน้า login
+  app/actions/             server actions: login/logout/setup และจัดการผู้ใช้
   app/api/...              API และตัว proxy สตรีม
 gateway/
   mediamtx.template.yml    ส่วนหัวของ config MediaMTX (script เติมรายการกล้องต่อท้าย)

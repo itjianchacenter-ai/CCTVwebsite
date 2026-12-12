@@ -12,11 +12,19 @@ services:
   web:
     build: ../..
     restart: unless-stopped
-    env_file: ../../.env.local
+    env_file:
+      - path: ../../.env.local
+        required: false
     environment:
       # ยังไม่มีเครื่องบันทึก → รันด้วย CCTV_MODE=mock เพื่อเปิดเว็บด้วยภาพจำลองไปก่อน
       CCTV_MODE: ${CCTV_MODE:-live}
       STREAM_GATEWAY_URL: http://10.98.0.2:8888
       PLAYBACK_URL: http://10.98.0.2:9996
+    volumes:
+      # บัญชีผู้ใช้ของเว็บ (ตั้งจากหน้า "ตั้งค่า") เก็บที่นี่
+      - cctv_data:/data
     ports:
       - "127.0.0.1:${CCTV_PORT:-3100}:3000"
+
+volumes:
+  cctv_data:

@@ -19,10 +19,14 @@ WORKDIR /app
 ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \
     PORT=3000 \
-    HOSTNAME=0.0.0.0
-RUN addgroup -S nodejs && adduser -S nextjs -G nodejs
+    HOSTNAME=0.0.0.0 \
+    CCTV_DATA_DIR=/data
+# /data = บัญชีผู้ใช้ของเว็บ (users.json) + คีย์เซ็น session → ต้อง mount เป็น volume ไม่งั้นหายเมื่อสร้าง container ใหม่
+RUN addgroup -S nodejs && adduser -S nextjs -G nodejs \
+    && mkdir /data && chown nextjs:nodejs /data
 COPY --from=build --chown=nextjs:nodejs /app/.next/standalone ./
 COPY --from=build --chown=nextjs:nodejs /app/.next/static ./.next/static
 USER nextjs
+VOLUME /data
 EXPOSE 3000
 CMD ["node", "server.js"]
