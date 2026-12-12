@@ -2,7 +2,8 @@
 
 import { refresh } from "next/cache";
 import { getCurrentUser, setSessionCookie } from "@/lib/auth";
-import { UserError, authenticate, createUser, deleteUser, setPassword, type Role } from "@/lib/users";
+import { UserError, authenticate, createUser, deleteUser, setPassword } from "@/lib/users";
+import { isRole } from "@/lib/users-shared";
 
 /**
  * จัดการบัญชีผู้ใช้จากหน้า "ตั้งค่า"
@@ -51,7 +52,8 @@ export async function addUser(_prev: FormState, formData: FormData): Promise<For
     await requireAdmin();
     const password = field(formData, "password");
     if (password !== field(formData, "confirm")) throw new UserError("รหัสผ่านทั้งสองช่องไม่ตรงกัน");
-    const role: Role = field(formData, "role") === "admin" ? "admin" : "viewer";
+    const role = field(formData, "role");
+    if (!isRole(role)) throw new UserError("สิทธิ์ไม่ถูกต้อง");
     const created = await createUser(field(formData, "username"), password, role);
     return `เพิ่มผู้ใช้ ${created.username} แล้ว`;
   });

@@ -1,7 +1,10 @@
-# เครื่องบันทึกที่สำนักงานใหญ่ (ติดตั้งแยก 2 เครื่อง): MediaMTX อย่างเดียว
+# เครื่องบันทึกที่สำนักงานใหญ่ (ติดตั้งแยก 2 เครื่อง): MediaMTX + เว็บสำหรับดูในเครือข่ายภายใน
 # รันจาก root ของ repo:
 #   TAPO_USER=... TAPO_PASSWORD=... npm run gen:cameras
-#   RECORDINGS_DIR=/data/recordings docker compose -f deploy/hq/docker-compose.yml up -d
+#   RECORDINGS_DIR=/data/recordings docker compose -f deploy/hq/docker-compose.yml up -d --build
+#
+# เว็บภายใน: จอมอนิเตอร์/เครื่องในสำนักงานใหญ่เปิด http://<IP เครื่องบันทึก>:3000 ได้ตรงๆ
+# ภาพไม่วิ่งผ่าน droplet และไม่ใช้เน็ตขาออก (บัญชีผู้ใช้เป็นคนละชุดกับเว็บบน droplet)
 #
 # ใช้ network ของเครื่องตรงๆ (host) เพื่อให้ MediaMTX เห็น IP จริงของ droplet (10.98.0.1)
 # ซึ่งได้รับสิทธิ์อ่านภาพใน authInternalUsers; เครื่องอื่นจะถูกปฏิเสธ
@@ -17,3 +20,24 @@ services:
     volumes:
       - ../../gateway/mediamtx.yml:/mediamtx.yml:ro
       - ${RECORDINGS_DIR:-../../recordings}:/recordings
+
+  web:
+    build: ../..
+    restart: unless-stopped
+    network_mode: host
+    env_file:
+      - path: ../../.env.local
+        required: false
+    environment:
+      CCTV_MODE: live
+      STREAM_GATEWAY_URL: http://127.0.0.1:8888
+      PLAYBACK_URL: http://127.0.0.1:9996
+      PORT: ${CCTV_PORT:-3000}
+      # เปิดผ่าน http://IP ในเครือข่ายภายใน (ไม่มี HTTPS) → browser จะไม่เก็บ cookie แบบ Secure
+      SESSION_COOKIE_SECURE: "false"
+    volumes:
+      # บัญชีผู้ใช้ของเว็บ (ตั้งจากหน้า "ตั้งค่า") เก็บที่นี่
+      - cctv_data:/data
+
+volumes:
+  cctv_data:

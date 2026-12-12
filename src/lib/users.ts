@@ -2,7 +2,7 @@ import { createHash, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
 import { mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { promisify } from "node:util";
-import type { PublicUser, Role } from "./users-shared";
+import { isRole, type PublicUser, type Role } from "./users-shared";
 
 /**
  * บัญชีผู้ใช้ของเว็บ เก็บในไฟล์ {CCTV_DATA_DIR}/users.json (รหัสผ่านเก็บเป็น hash ด้วย scrypt)
@@ -209,7 +209,7 @@ export async function createUser(
   const name = normalizeUsername(username);
   const invalid = validateUsername(name) ?? validatePassword(password);
   if (invalid) throw new UserError(invalid);
-  if (role !== "admin" && role !== "viewer") throw new UserError("สิทธิ์ไม่ถูกต้อง");
+  if (!isRole(role)) throw new UserError("สิทธิ์ไม่ถูกต้อง");
 
   const salt = randomBytes(16).toString("base64url");
   const hash = await hashPassword(password, salt);

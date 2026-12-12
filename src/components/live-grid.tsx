@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { useEffect, useMemo, useState } from "react";
 import type { PublicCamera } from "@/lib/cameras";
 import { CameraView } from "./camera-view";
 
@@ -10,16 +11,103 @@ const LAYOUTS = [
   { size: 9, cols: "grid-cols-3" },
   { size: 16, cols: "grid-cols-4" },
 ] as const;
+const DEFAULT_LAYOUT = LAYOUTS[2];
 
+const BUTTON = "rounded-md border border-white/10 px-3 py-1.5 text-sm hover:bg-white/5";
+
+/**
+ * grid ดูสด: มุมมองปัจจุบัน (จำนวนช่อง / สถานที่ / หน้า / โหมดจอมอนิเตอร์) เก็บไว้ใน URL
+ * → ตั้งเป็นหน้าแรกของ browser บนจอมอนิเตอร์ได้ เปิดเครื่องใหม่ก็กลับมาที่มุมมองเดิม
+ */
 export function LiveGrid({ cameras, sites, live }: { cameras: PublicCamera[]; sites: string[]; live: boolean }) {
-  const [layout, setLayout] = useState<(typeof LAYOUTS)[number]>(LAYOUTS[2]);
-  const [site, setSite] = useState<string>("all");
-  const [page, setPage] = useState(0);
+  const params = useSearchParams();
+  const [layout, setLayout] = useState(
+    () => LAYOUTS.find((l) => String(l.size) === params.get("grid")) ?? DEFAULT_LAYOUT,
+  );
+  const [site, setSite] = useState(() => {
+    const wanted = params.get("site");
+    return wanted && sites.includes(wanted) ? wanted : "all";
+  });
+  const [page, setPage] = useState(() => Math.max(0, (Number(params.get("page")) || 1) - 1));
+  /** โหมดจอมอนิเตอร์: grid เต็มหน้าจอ ไม่มีเมนู */
+  const [wall, setWall] = useState(() => params.get("wall") === "1");
 
   const filtered = useMemo(() => cameras.filter((c) => site === "all" || c.site === site), [cameras, site]);
   const pageCount = Math.max(1, Math.ceil(filtered.length / layout.size));
   const current = Math.min(page, pageCount - 1);
   const visible = filtered.slice(current * layout.size, (current + 1) * layout.size);
+
+  useEffect(() => {
+    const query = new URLSearchParams();
+    if (layout.size !== DEFAULT_LAYOUT.size) query.set("grid", String(layout.size));
+    if (site !== "all") query.set("site", site);
+    if (current > 0) query.set("page", String(current + 1));
+    if (wall) query.set("wall", "1");
+    const search = query.toString();
+    window.history.replaceState(null, "", search ? `?${search}` : window.location.pathname);
+  }, [layout, site, current, wall]);
+
+  useEffect(() => {
+    if (!wall) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setWall(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [wall]);
+
+  const enterWall = () => {
+    setWall(true);
+    // ขอเต็มจอด้วย (browser อนุญาตเฉพาะตอนผู้ใช้กดเอง; ถ้าไม่ได้ก็ยังเป็น grid เต็มหน้าต่าง)
+    document.documentElement.requestFullscreen?.().catch(() => {});
+  };
+  const exitWall = () => {
+    setWall(false);
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  };
+
+  const pager = (
+    <div className="flex items-center gap-2 text-sm text-zinc-400">
+      <button disabled={current === 0} onClick={() => setPage(current - 1)} className="rounded px-2 py-1 hover:bg-white/5 disabled:opacity-30">
+        ‹
+      </button>
+      หน้า {current + 1}/{pageCount}
+      <button disabled={current >= pageCount - 1} onClick={() => setPage(current + 1)} className="rounded px-2 py-1 hover:bg-white/5 disabled:opacity-30">
+        ›
+      </button>
+    </div>
+  );
+
+  const grid = (
+    <div className={`grid gap-2 ${layout.cols}`}>
+      {visible.map((camera) => (
+        <CameraView
+          key={camera.id}
+          camera={camera}
+          live={live}
+          quality={layout.size === 1 ? "main" : "sub"}
+          refreshMs={layout.size === 1 ? 1000 : 3000}
+        />
+      ))}
+    </div>
+  );
+
+  if (wall) {
+    return (
+      <div className="group fixed inset-0 z-50 grid place-items-center overflow-hidden bg-black">
+        {/* กว้างสุดเท่าที่ความสูงจอรับได้ (ช่องภาพ 16:9) จะได้ไม่ล้นจอ */}
+        <div className="w-full" style={{ maxWidth: "calc((100vh - 16px) * 16 / 9)" }}>
+          {grid}
+        </div>
+        <div className="absolute right-3 top-3 flex items-center gap-3 rounded-lg bg-zinc-900/90 px-3 py-2 opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100">
+          {pager}
+          <button onClick={exitWall} className={BUTTON}>
+            ออกจากโหมดจอมอนิเตอร์ (Esc)
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-col gap-4">
@@ -55,28 +143,14 @@ export function LiveGrid({ cameras, sites, live }: { cameras: PublicCamera[]; si
           ))}
         </div>
 
-        <div className="ml-auto flex items-center gap-2 text-sm text-zinc-400">
-          <button disabled={current === 0} onClick={() => setPage(current - 1)} className="rounded px-2 py-1 hover:bg-white/5 disabled:opacity-30">
-            ‹
-          </button>
-          หน้า {current + 1}/{pageCount}
-          <button disabled={current >= pageCount - 1} onClick={() => setPage(current + 1)} className="rounded px-2 py-1 hover:bg-white/5 disabled:opacity-30">
-            ›
-          </button>
-        </div>
+        <button onClick={enterWall} className={BUTTON}>
+          โหมดจอมอนิเตอร์
+        </button>
+
+        <div className="ml-auto">{pager}</div>
       </div>
 
-      <div className={`grid gap-2 ${layout.cols}`}>
-        {visible.map((camera) => (
-          <CameraView
-            key={camera.id}
-            camera={camera}
-            live={live}
-            quality={layout.size === 1 ? "main" : "sub"}
-            refreshMs={layout.size === 1 ? 1000 : 3000}
-          />
-        ))}
-      </div>
+      {grid}
     </div>
   );
 }

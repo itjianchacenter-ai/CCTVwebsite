@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { SESSION_COOKIE, verifySessionToken } from "@/lib/session";
+import { SESSION_COOKIE, createSessionToken, sessionCookieOptions, shouldRenew, verifySessionToken } from "@/lib/session";
 import { needsSetup } from "@/lib/users";
 
 /**
@@ -14,7 +14,14 @@ export function proxy(request: NextRequest) {
   if (pathname === "/login") return needsSetup() ? redirectTo("/setup") : NextResponse.next();
 
   const session = verifySessionToken(request.cookies.get(SESSION_COOKIE)?.value);
-  if (session) return NextResponse.next();
+  if (session) {
+    const response = NextResponse.next();
+    // จอมอนิเตอร์: ต่ออายุ session ให้เองระหว่างที่ยังเปิดใช้งาน จะได้ไม่เด้งไปหน้า login
+    if (shouldRenew(session)) {
+      response.cookies.set(SESSION_COOKIE, createSessionToken(session), sessionCookieOptions(session.role));
+    }
+    return response;
+  }
 
   if (pathname.startsWith("/api/")) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });

@@ -64,13 +64,19 @@ export function AddUserForm() {
       <Field label="ชื่อผู้ใช้" hint="a–z, 0–9, จุด, ขีด ยาว 3–32 ตัว">
         <input name="username" required autoComplete="off" autoCapitalize="none" className={INPUT} />
       </Field>
-      <Field label="สิทธิ์" hint="ผู้ดู: ดูกล้องและย้อนหลังได้ / ผู้ดูแล: จัดการผู้ใช้ได้ด้วย">
+      <Field label="สิทธิ์">
         <select name="role" defaultValue="viewer" className={INPUT}>
           <option value="viewer">{ROLE_LABELS.viewer}</option>
+          <option value="monitor">{ROLE_LABELS.monitor}</option>
           <option value="admin">{ROLE_LABELS.admin}</option>
         </select>
       </Field>
       <PasswordPair />
+      <ul className="space-y-1 text-xs text-zinc-500 sm:col-span-2">
+        <li>{ROLE_LABELS.viewer}: ดูกล้องสดและย้อนหลัง ต้อง login ใหม่ทุก 12 ชั่วโมง</li>
+        <li>{ROLE_LABELS.monitor}: สำหรับจอที่เปิดค้างตลอด ดูได้เหมือนผู้ดู แต่ login ครั้งเดียวอยู่ได้ตลอดที่ยังเปิดใช้งาน</li>
+        <li>{ROLE_LABELS.admin}: จัดการผู้ใช้ได้ด้วย</li>
+      </ul>
       <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
         <button disabled={pending} className={PRIMARY}>
           {pending ? "กำลังเพิ่ม…" : "เพิ่มผู้ใช้"}
