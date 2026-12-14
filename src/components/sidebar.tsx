@@ -8,6 +8,7 @@ const NAV = [
   { href: "/live", label: "ดูสด", icon: "◉" },
   { href: "/playback", label: "ดูย้อนหลัง", icon: "↺" },
   { href: "/cameras", label: "กล้อง", icon: "▣" },
+  { href: "/branches", label: "สถานะสาขา", icon: "⇄" },
   { href: "/events", label: "เหตุการณ์", icon: "⚑" },
   { href: "/settings", label: "ตั้งค่า", icon: "⚙" },
 ];

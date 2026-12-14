@@ -1,56 +1,79 @@
-import { listCameras } from "./cameras";
+import type { Camera } from "./cameras";
 
-export type EventType = "motion" | "offline" | "tamper" | "recording_error";
+/**
+ * เหตุการณ์ของระบบ (ใช้ร่วมกันทั้ง server และ client)
+ * โหมด live: มาจากตัวเฝ้าสถานะ (src/lib/monitor.ts) = สาขา/กล้องหลุดและกลับมา
+ * โหมด mock: ข้อมูลตัวอย่างจาก sampleEvents()
+ */
+export type EventType =
+  | "site_down"
+  | "site_up"
+  | "offline"
+  | "online"
+  | "gateway_down"
+  | "gateway_up"
+  | "motion"
+  | "tamper"
+  | "recording_error";
 export type Severity = "info" | "warning" | "critical";
 
 export type CctvEvent = {
   id: string;
-  cameraId: string;
-  cameraName: string;
   type: EventType;
   severity: Severity;
   message: string;
   at: string; // ISO
+  cameraId?: string;
+  cameraName?: string;
+  siteCode?: string;
+  siteName?: string;
 };
 
 export const EVENT_LABELS: Record<EventType, string> = {
-  motion: "ตรวจพบการเคลื่อนไหว",
+  site_down: "สาขาติดต่อไม่ได้",
+  site_up: "สาขากลับมาเชื่อมต่อ",
   offline: "กล้องออฟไลน์",
+  online: "กล้องกลับมาออนไลน์",
+  gateway_down: "ติดต่อเครื่องบันทึกไม่ได้",
+  gateway_up: "เครื่องบันทึกกลับมาแล้ว",
+  motion: "ตรวจพบการเคลื่อนไหว",
   tamper: "กล้องถูกบัง/ขยับ",
   recording_error: "บันทึกภาพล้มเหลว",
 };
 
-/**
- * เหตุการณ์ตัวอย่าง: ในระบบจริงให้ดึงจาก NVR/VMS หรือฐานข้อมูล
- */
-export function listEvents(opts: { cameraId?: string; type?: EventType } = {}): CctvEvent[] {
-  const cams = listCameras();
-  const now = Date.now();
-  const types: EventType[] = ["motion", "motion", "motion", "offline", "tamper", "recording_error"];
-  const severity: Record<EventType, Severity> = {
-    motion: "info",
-    offline: "critical",
-    tamper: "warning",
-    recording_error: "warning",
-  };
+export const EVENT_SEVERITY: Record<EventType, Severity> = {
+  site_down: "critical",
+  site_up: "info",
+  offline: "warning",
+  online: "info",
+  gateway_down: "critical",
+  gateway_up: "info",
+  motion: "info",
+  tamper: "warning",
+  recording_error: "warning",
+};
 
-  const events: CctvEvent[] = Array.from({ length: 24 }, (_, i) => {
+/** ประเภทที่ระบบสร้างได้จริงในโหมด live (ยังไม่มี AI/ตรวจจับการเคลื่อนไหว) */
+export const LIVE_EVENT_TYPES: EventType[] = ["site_down", "site_up", "offline", "online", "gateway_down", "gateway_up"];
+
+/** เหตุการณ์ตัวอย่างสำหรับโหมด mock */
+export function sampleEvents(cams: Camera[], now = Date.now()): CctvEvent[] {
+  const types: EventType[] = ["motion", "motion", "offline", "motion", "tamper", "online", "recording_error"];
+  return Array.from({ length: 24 }, (_, i) => {
     const cam = cams[(i * 7) % cams.length];
-    const type = cam.status === "offline" && i % 2 === 0 ? "offline" : types[i % types.length];
+    const type = types[i % types.length];
     return {
-      id: `evt-${i + 1}`,
-      cameraId: cam.id,
-      cameraName: cam.name,
+      id: `sample-${i + 1}`,
       type,
-      severity: severity[type],
+      severity: EVENT_SEVERITY[type],
       message: `${EVENT_LABELS[type]} ที่ ${cam.name} (${cam.site})`,
       at: new Date(now - i * 37 * 60 * 1000).toISOString(),
+      cameraId: cam.id,
+      cameraName: cam.name,
+      siteCode: cam.siteCode,
+      siteName: cam.site,
     };
   });
-
-  return events.filter(
-    (e) => (!opts.cameraId || e.cameraId === opts.cameraId) && (!opts.type || e.type === opts.type),
-  );
 }
 
 export function formatThaiDateTime(iso: string): string {

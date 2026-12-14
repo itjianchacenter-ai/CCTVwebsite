@@ -1,6 +1,11 @@
-import { cameras, type Camera } from "@/config/cameras";
+import { cameras, sites, type Camera, type Site } from "@/config/cameras";
+import type { CameraState } from "./status-shared";
 
-export type { Camera };
+export type { Camera, Site };
+
+export function listSiteInfos(): Site[] {
+  return sites;
+}
 
 export function listCameras(): Camera[] {
   return cameras;
@@ -20,8 +25,9 @@ export function listSites(): string[] {
 }
 
 /** ข้อมูลกล้องที่ส่งให้ client ได้: ไม่มี IP และ URL ภายใน VPN */
-export type PublicCamera = Pick<Camera, "id" | "name" | "site" | "location" | "status" | "recording">;
+export type PublicCamera = Pick<Camera, "id" | "name" | "site" | "location" | "recording"> & { status: CameraState };
 
-export function toPublicCamera(c: Camera): PublicCamera {
-  return { id: c.id, name: c.name, site: c.site, location: c.location, status: c.status, recording: c.recording };
+/** status: สถานะจริงจากตัวเฝ้าสถานะ (ถ้าไม่ส่งมา ใช้ค่าตั้งต้นจากไฟล์ config) */
+export function toPublicCamera(c: Camera, status: CameraState = c.status): PublicCamera {
+  return { id: c.id, name: c.name, site: c.site, location: c.location, status, recording: c.recording };
 }

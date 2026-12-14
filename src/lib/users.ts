@@ -31,7 +31,8 @@ export type Account = { username: string; role: Role; v: number; source: "store"
 export class UserError extends Error {}
 
 let dataDirReady: string | undefined;
-function dataDir(): string {
+/** โฟลเดอร์ข้อมูลของเว็บ (CCTV_DATA_DIR): บัญชีผู้ใช้, คีย์ session, ประวัติสถานะ */
+export function dataDir(): string {
   if (!dataDirReady) {
     const dir = resolve(/* turbopackIgnore: true */ process.env.CCTV_DATA_DIR || ".data");
     mkdirSync(dir, { recursive: true });

@@ -222,9 +222,16 @@ const tsLines = cameras.map(
     `resolution: ${esc(RESOLUTIONS[c.model] ?? "-")}, streamPath: ${esc(c.camera_id)}, subStreamPath: ${esc(`${c.camera_id}-sub`)}, ` +
     `status: "online", recording: ${Boolean(c.record)}${c.record ? `, recordQuality: ${esc(c.record)}` : ""} },`,
 );
+// สาขาที่มีกล้องเปิดใช้ (ใช้ในหน้า "สถานะสาขา")
+const usedSites = new Set(cameras.map((c) => c.site_code));
+const siteLines = [...sites.values()]
+  .filter((s) => usedSites.has(s.site_code))
+  .map((s) => `  { code: ${esc(s.site_code)}, name: ${esc(s.site_name || s.site_code)}, subnet: ${esc(s.subnet)}, routerIp: ${esc(s.router_ip)} },`);
 writeFileSync(
   join(ROOT, "src/config/cameras.generated.ts"),
-  `// ไฟล์นี้สร้างอัตโนมัติจาก data/cameras.csv ด้วย \`npm run gen:cameras\`: ห้ามแก้ด้วยมือ\nimport type { Camera } from "./cameras";\n\nexport const generatedCameras: Camera[] = [\n${tsLines.join("\n")}\n];\n`,
+  `// ไฟล์นี้สร้างอัตโนมัติจาก data/*.csv ด้วย \`npm run gen:cameras\`: ห้ามแก้ด้วยมือ\nimport type { Camera, Site } from "./cameras";\n\n` +
+    `export const generatedSites: Site[] = [\n${siteLines.join("\n")}\n];\n\n` +
+    `export const generatedCameras: Camera[] = [\n${tsLines.join("\n")}\n];\n`,
 );
 
 // ---------------------------------------------------------------- write MediaMTX config

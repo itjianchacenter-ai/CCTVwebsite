@@ -32,11 +32,18 @@ export function SeverityBadge({ severity }: { severity: keyof typeof SEVERITY_ST
   return <span className={`rounded px-2 py-0.5 text-xs ${SEVERITY_STYLE[severity]}`}>{label}</span>;
 }
 
-export function StatusBadge({ online }: { online: boolean }) {
+const STATE_STYLE = {
+  online: { text: "text-emerald-400", dot: "bg-emerald-400", label: "ออนไลน์" },
+  offline: { text: "text-red-400", dot: "bg-red-500", label: "ออฟไลน์" },
+  unknown: { text: "text-zinc-400", dot: "bg-zinc-500", label: "ไม่ทราบ" },
+} as const;
+
+export function StatusBadge({ state }: { state: keyof typeof STATE_STYLE }) {
+  const style = STATE_STYLE[state];
   return (
-    <span className={`inline-flex items-center gap-1.5 text-xs ${online ? "text-emerald-400" : "text-red-400"}`}>
-      <span className={`h-2 w-2 rounded-full ${online ? "bg-emerald-400" : "bg-red-500"}`} />
-      {online ? "ออนไลน์" : "ออฟไลน์"}
+    <span className={`inline-flex items-center gap-1.5 text-xs ${style.text}`}>
+      <span className={`h-2 w-2 rounded-full ${style.dot}`} />
+      {style.label}
     </span>
   );
 }

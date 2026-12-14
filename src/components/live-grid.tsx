@@ -3,6 +3,7 @@
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import type { PublicCamera } from "@/lib/cameras";
+import { cameraStates, type CameraState, type StatusSnapshot } from "@/lib/status-shared";
 import { CameraView } from "./camera-view";
 
 const LAYOUTS = [
@@ -12,6 +13,30 @@ const LAYOUTS = [
   { size: 16, cols: "grid-cols-4" },
 ] as const;
 const DEFAULT_LAYOUT = LAYOUTS[2];
+
+const STATUS_REFRESH_MS = 30_000;
+
+/** สถานะกล้องล่าสุด (อัปเดตเองเป็นระยะ จอที่เปิดค้างจึงเห็นจุดสถานะตรงกับตอนนี้) */
+function useCameraStates(): Map<string, CameraState> | null {
+  const [states, setStates] = useState<Map<string, CameraState> | null>(null);
+  useEffect(() => {
+    let alive = true;
+    const load = async () => {
+      try {
+        const res = await fetch("/api/status", { cache: "no-store" });
+        if (alive && res.ok) setStates(cameraStates((await res.json()) as StatusSnapshot));
+      } catch {
+        // ใช้ค่าล่าสุดที่มีต่อไป
+      }
+    };
+    const timer = setInterval(load, STATUS_REFRESH_MS);
+    return () => {
+      alive = false;
+      clearInterval(timer);
+    };
+  }, []);
+  return states;
+}
 
 const BUTTON = "rounded-md border border-white/10 px-3 py-1.5 text-sm hover:bg-white/5";
 
@@ -35,7 +60,10 @@ export function LiveGrid({ cameras, sites, live }: { cameras: PublicCamera[]; si
   const filtered = useMemo(() => cameras.filter((c) => site === "all" || c.site === site), [cameras, site]);
   const pageCount = Math.max(1, Math.ceil(filtered.length / layout.size));
   const current = Math.min(page, pageCount - 1);
-  const visible = filtered.slice(current * layout.size, (current + 1) * layout.size);
+  const states = useCameraStates();
+  const visible = filtered
+    .slice(current * layout.size, (current + 1) * layout.size)
+    .map((c) => ({ ...c, status: states?.get(c.id) ?? c.status }));
 
   useEffect(() => {
     const query = new URLSearchParams();

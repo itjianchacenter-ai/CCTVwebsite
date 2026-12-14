@@ -24,10 +24,11 @@ export function CameraView({
   const offline = camera.status === "offline";
   return (
     <div className="group relative aspect-video overflow-hidden rounded-lg border border-white/10 bg-black">
-      {offline ? (
-        <div className="grid h-full w-full place-items-center text-sm text-zinc-500">ไม่มีสัญญาณ</div>
-      ) : live ? (
+      {live ? (
+        // โหมด live: เปิดตัวเล่นไว้เสมอ แม้สถานะล่าสุดจะออฟไลน์ เพราะตัวเล่นต่อใหม่เองเมื่อสัญญาณกลับมา
         <HlsPlayer cameraId={camera.id} quality={quality} controls={controls} />
+      ) : offline ? (
+        <div className="grid h-full w-full place-items-center text-sm text-zinc-500">ไม่มีสัญญาณ</div>
       ) : (
         <SnapshotImage cameraId={camera.id} alt={camera.name} refreshMs={refreshMs} />
       )}
@@ -39,7 +40,7 @@ export function CameraView({
         </span>
         <span className="flex items-center gap-1">
           {camera.recording && !offline && <span className="rounded bg-red-600 px-1 text-[10px] font-bold">REC</span>}
-          <span className={`h-2 w-2 rounded-full ${offline ? "bg-red-500" : "bg-emerald-400"}`} />
+          <span className={`h-2 w-2 rounded-full ${offline ? "bg-red-500" : camera.status === "unknown" ? "bg-zinc-500" : "bg-emerald-400"}`} />
         </span>
       </div>
 

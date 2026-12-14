@@ -19,6 +19,7 @@ services:
       CCTV_MODE: live
       STREAM_GATEWAY_URL: http://mediamtx:8888
       PLAYBACK_URL: http://mediamtx:9996
+      GATEWAY_METRICS_URL: http://mediamtx:9998
     volumes:
       # บัญชีผู้ใช้ของเว็บ (ตั้งจากหน้า "ตั้งค่า") เก็บที่นี่
       - cctv_data:/data

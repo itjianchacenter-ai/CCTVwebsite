@@ -6,7 +6,9 @@ import { CameraView } from "@/components/camera-view";
 import { PageHeader, SeverityBadge, Skeleton, StatusBadge } from "@/components/page-header";
 import { getCamera, listCameras, toPublicCamera, type Camera } from "@/lib/cameras";
 import { getRuntimeConfig } from "@/lib/config";
-import { formatThaiDateTime, listEvents } from "@/lib/events";
+import { EVENT_LABELS, formatThaiDateTime } from "@/lib/events";
+import { getStatus, listEvents } from "@/lib/monitor";
+import { cameraStates } from "@/lib/status-shared";
 
 export function generateStaticParams() {
   return listCameras().map((c) => ({ id: c.id }));
@@ -23,7 +25,12 @@ export default async function CameraDetailPage({ params }: PageProps<"/cameras/[
   if (!camera) notFound();
 
   const info: [string, React.ReactNode][] = [
-    ["สถานะ", <StatusBadge key="s" online={camera.status === "online"} />],
+    [
+      "สถานะ",
+      <Suspense key="s" fallback={<span className="text-xs text-zinc-500">…</span>}>
+        <LiveStatus cameraId={camera.id} />
+      </Suspense>,
+    ],
     ["สถานที่", camera.site],
     ["ตำแหน่ง", camera.location],
     ["IP (VPN)", <span key="ip" className="font-mono text-xs">{camera.ip}</span>],
@@ -73,20 +80,29 @@ export default async function CameraDetailPage({ params }: PageProps<"/cameras/[
   );
 }
 
+async function LiveStatus({ cameraId }: { cameraId: string }) {
+  await connection();
+  return <StatusBadge state={cameraStates(await getStatus()).get(cameraId) ?? "unknown"} />;
+}
+
 async function CameraPlayer({ camera }: { camera: Camera }) {
   const { mode } = await getRuntimeConfig();
-  return <CameraView camera={toPublicCamera(camera)} live={mode === "live"} quality="main" refreshMs={1000} controls linkToDetail={false} />;
+  const state = cameraStates(await getStatus()).get(camera.id);
+  return <CameraView camera={toPublicCamera(camera, state)} live={mode === "live"} quality="main" refreshMs={1000} controls linkToDetail={false} />;
 }
 
 async function CameraEvents({ cameraId }: { cameraId: string }) {
   await connection();
-  const events = listEvents({ cameraId });
+  const events = listEvents({ cameraId, limit: 6 });
   if (events.length === 0) return <p className="text-sm text-zinc-500">ไม่มีเหตุการณ์</p>;
   return (
     <ul className="divide-y divide-white/5 rounded-xl border border-white/10 bg-zinc-900 text-sm">
-      {events.slice(0, 6).map((e) => (
+      {events.map((e) => (
         <li key={e.id} className="flex items-center justify-between gap-3 px-4 py-2.5">
-          <span className="text-zinc-300">{formatThaiDateTime(e.at)}</span>
+          <span className="min-w-0">
+            <span className="block truncate">{EVENT_LABELS[e.type]}</span>
+            <span className="text-xs text-zinc-500">{formatThaiDateTime(e.at)}</span>
+          </span>
           <SeverityBadge severity={e.severity} />
         </li>
       ))}

@@ -12,11 +12,12 @@ import { ROLE_LABELS } from "@/lib/users-shared";
 export const metadata: Metadata = { title: "ตั้งค่า" };
 
 async function ConfigTable() {
-  const { mode, gatewayUrl, playbackUrl } = await getRuntimeConfig();
+  const { mode, gatewayUrl, playbackUrl, metricsUrl } = await getRuntimeConfig();
   const rows: [string, string][] = [
     ["โหมด (CCTV_MODE)", mode === "live" ? "live: ดึงภาพจริงผ่าน VPN" : "mock: ภาพจำลอง"],
     ["Stream gateway (STREAM_GATEWAY_URL)", gatewayUrl ?? "ยังไม่ได้ตั้งค่า"],
     ["Playback server (PLAYBACK_URL)", playbackUrl ?? "ยังไม่ได้ตั้งค่า"],
+    ["สถานะกล้อง (GATEWAY_METRICS_URL)", metricsUrl ?? "ยังไม่ได้ตั้งค่า"],
     ["จำนวนกล้องในคอนฟิก", String(listCameras().length)],
   ];
 

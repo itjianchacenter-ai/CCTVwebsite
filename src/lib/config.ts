@@ -8,7 +8,9 @@ export function getConfig() {
   const mode: CctvMode = process.env.CCTV_MODE === "live" ? "live" : "mock";
   const gatewayUrl = process.env.STREAM_GATEWAY_URL?.trim().replace(/\/+$/, "") || null;
   const playbackUrl = process.env.PLAYBACK_URL?.trim().replace(/\/+$/, "") || null;
-  return { mode, gatewayUrl, playbackUrl };
+  /** หน้า metrics ของ MediaMTX (อ่านอย่างเดียว): ใช้ดูว่ากล้องตัวไหนมีสัญญาณเข้ามา */
+  const metricsUrl = process.env.GATEWAY_METRICS_URL?.trim().replace(/\/+$/, "") || null;
+  return { mode, gatewayUrl, playbackUrl, metricsUrl };
 }
 
 /**

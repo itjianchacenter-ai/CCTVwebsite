@@ -22,6 +22,11 @@ moq: false
 hls: true
 hlsAddress: :8888
 
+# หน้า metrics (อ่านอย่างเดียว): เว็บใช้ดูว่ากล้องตัวไหนมีสัญญาณ → หน้า "สถานะสาขา" (GATEWAY_METRICS_URL)
+# ไม่เปิด control API (api) เพราะอ่าน config ที่มีรหัสกล้องและแก้ค่าได้
+metrics: true
+metricsAddress: :9998
+
 # ให้เฉพาะเครื่องที่รันเว็บ Next.js อ่านสตรีมได้ และห้ามคนอื่น publish เข้ามา
 # ถ้า Next.js อยู่คนละเครื่อง ให้ใส่ IP ของเครื่องนั้นใน ips
 # 172.30.0.0/24 = network ภายในของ docker-compose.yml (ติดตั้งเครื่องเดียว)
@@ -33,7 +38,7 @@ authInternalUsers:
     permissions:
       - action: read
       - action: playback
-      - action: api
+      - action: metrics
 
 # Playback server สำหรับหน้า "ดูย้อนหลัง" ของเว็บ (PLAYBACK_URL=http://127.0.0.1:9996)
 playback: true

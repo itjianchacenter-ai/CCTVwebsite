@@ -1,4 +1,4 @@
-import { generatedCameras } from "./cameras.generated";
+import { generatedCameras, generatedSites } from "./cameras.generated";
 
 /**
  * รายการกล้องมาจาก data/cameras.csv → `npm run gen:cameras` → cameras.generated.ts
@@ -26,11 +26,15 @@ export type Camera = {
   streamPath: string;
   subStreamPath?: string;
   snapshotUrl?: string;
-  /** สถานะตัวอย่าง: ในโหมด live ควรแทนด้วยผลตรวจจริงจาก gateway/NVR */
+  /** ค่าตั้งต้นจากไฟล์ config; สถานะจริงมาจากตัวเฝ้าสถานะ (src/lib/monitor.ts) */
   status: CameraStatus;
   recording: boolean;
   /** ภาพที่บันทึกที่ server กลาง: sub = stream2 720p, main = stream1 2K */
   recordQuality?: "main" | "sub";
 };
 
+/** สาขา (จาก data/sites.csv): subnet และ routerIp เป็น IP ภายใน VPN */
+export type Site = { code: string; name: string; subnet: string; routerIp: string };
+
 export const cameras: Camera[] = generatedCameras;
+export const sites: Site[] = generatedSites;
