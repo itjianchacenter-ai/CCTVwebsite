@@ -84,7 +84,7 @@ function parseCidr(cidr) {
   if (base === null || !Number.isInteger(prefix) || prefix < 8 || prefix > 30) return null;
   const size = 2 ** (32 - prefix);
   const network = base - (base % size);
-  if (network !== base) return null; // ต้องเป็นเลข network เช่น 10.100.1.0/24
+  if (network !== base) return null; // ต้องเป็นเลข network เช่น 10.0.1.0/24
   return { network, broadcast: network + size - 1 };
 }
 
@@ -119,13 +119,13 @@ for (const s of siteRows) {
   }
   if (sites.has(s.site_code)) err(f, s.line, `site_code "${s.site_code}" ซ้ำกับบรรทัด ${sites.get(s.site_code).line}`);
   const net = parseCidr(s.subnet);
-  if (!net) err(f, s.line, `subnet "${s.subnet}" ไม่ถูกต้อง (ตัวอย่าง 10.100.1.0/24)`);
+  if (!net) err(f, s.line, `subnet "${s.subnet}" ไม่ถูกต้อง (ตัวอย่าง 10.0.1.0/24)`);
   const router = ipToInt(s.router_ip);
   if (net && (router === null || router <= net.network || router >= net.broadcast))
     err(f, s.line, `router_ip "${s.router_ip}" ไม่อยู่ในวง ${s.subnet}`);
   const camRange = parseRange(s.camera_ip_range);
   const dhcp = parseRange(s.dhcp_range);
-  if (camRange === undefined) err(f, s.line, `camera_ip_range "${s.camera_ip_range}" ไม่ถูกต้อง (ตัวอย่าง 10.100.1.11-10.100.1.99)`);
+  if (camRange === undefined) err(f, s.line, `camera_ip_range "${s.camera_ip_range}" ไม่ถูกต้อง (ตัวอย่าง 10.0.1.1-10.0.1.30)`);
   if (dhcp === undefined) err(f, s.line, `dhcp_range "${s.dhcp_range}" ไม่ถูกต้อง`);
   if (net && camRange && (camRange.from <= net.network || camRange.to >= net.broadcast)) err(f, s.line, "camera_ip_range อยู่นอกวง subnet");
   if (net && dhcp && (dhcp.from <= net.network || dhcp.to >= net.broadcast)) err(f, s.line, "dhcp_range อยู่นอกวง subnet");
