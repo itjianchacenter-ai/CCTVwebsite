@@ -1,7 +1,8 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { addUser, changeMyPassword, removeUser, resetUserPassword, type FormState } from "@/app/actions/users";
+import { addUser, changeMyPassword, removeUser, resetUserPassword } from "@/app/actions/users";
+import type { FormState } from "@/lib/form-action";
 import { ROLE_LABELS, type PublicUser } from "@/lib/users-shared";
 
 const INPUT = "w-full rounded-md border border-white/10 bg-zinc-950 px-3 py-2 text-sm outline-none focus:border-emerald-500";

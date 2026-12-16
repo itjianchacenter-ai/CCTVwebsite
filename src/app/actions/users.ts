@@ -1,36 +1,11 @@
 "use server";
 
-import { refresh } from "next/cache";
 import { getCurrentUser, setSessionCookie } from "@/lib/auth";
+import { field, requireAdmin, runAction as run, type FormState } from "@/lib/form-action";
 import { UserError, authenticate, createUser, deleteUser, setPassword } from "@/lib/users";
 import { isRole } from "@/lib/users-shared";
 
-/**
- * จัดการบัญชีผู้ใช้จากหน้า "ตั้งค่า"
- * ทุก action ตรวจสิทธิ์เองทุกครั้ง เพราะ server action ถูกเรียกตรงจาก browser ได้โดยไม่ผ่านหน้าเว็บ
- */
-
-export type FormState = { error?: string; ok?: string };
-
-const field = (formData: FormData, name: string) => String(formData.get(name) ?? "");
-
-async function requireAdmin() {
-  const user = await getCurrentUser();
-  if (!user) throw new UserError("กรุณาเข้าสู่ระบบใหม่");
-  if (user.role !== "admin") throw new UserError("เฉพาะผู้ดูแลเท่านั้น");
-  return user;
-}
-
-async function run(work: () => Promise<string>): Promise<FormState> {
-  try {
-    const ok = await work();
-    refresh();
-    return { ok };
-  } catch (err) {
-    if (err instanceof UserError) return { error: err.message };
-    throw err;
-  }
-}
+/** จัดการบัญชีผู้ใช้จากหน้า "ตั้งค่า" (ทุก action ตรวจสิทธิ์เองทุกครั้ง ดู src/lib/form-action.ts) */
 
 /** เปลี่ยนรหัสผ่านของตัวเอง (ต้องใส่รหัสเดิม) */
 export async function changeMyPassword(_prev: FormState, formData: FormData): Promise<FormState> {

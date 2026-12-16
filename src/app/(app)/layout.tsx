@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { logout } from "@/app/actions/auth";
+import { Alerts } from "@/components/alerts";
 import { MobileNav, Sidebar } from "@/components/sidebar";
 import { VpnBadge } from "@/components/vpn-status";
 import { getCurrentUser } from "@/lib/auth";
@@ -12,6 +13,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
         <header className="flex h-14 items-center justify-between gap-3 border-b border-white/10 px-4">
           <VpnBadge />
           <div className="flex items-center gap-3 text-sm">
+            <Alerts />
             <Suspense fallback={null}>
               <CurrentUsername />
             </Suspense>

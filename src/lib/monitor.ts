@@ -2,6 +2,8 @@ import { readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { listCameras, listSiteInfos, recordingPath, type Camera } from "./cameras";
 import { EVENT_SEVERITY, sampleEvents, type CctvEvent, type EventType } from "./events";
+import { notifyTick, openAlerts } from "./notify";
+import type { AlertsResponse } from "./notify-shared";
 import { formatDuration, type CameraState, type SiteState, type SiteStatus, type StatusSnapshot } from "./status-shared";
 import { dataDir } from "./users";
 
@@ -146,9 +148,14 @@ function track<S>(map: Map<string, Tracked<S>>, key: string, observed: S, now: s
   return previous;
 }
 
+/** เหตุการณ์ที่เกิดในรอบตรวจปัจจุบัน (ส่งต่อให้ตัวแจ้งเตือนตอนจบรอบ) */
+let fresh: CctvEvent[] = [];
+
 function addEvent(type: EventType, message: string, at: string, extra: Partial<CctvEvent> = {}): void {
   store.seq += 1;
-  store.events.push({ id: `${Date.parse(at)}-${store.seq}`, type, severity: EVENT_SEVERITY[type], message, at, ...extra });
+  const event: CctvEvent = { id: `${Date.parse(at)}-${store.seq}`, type, severity: EVENT_SEVERITY[type], message, at, ...extra };
+  store.events.push(event);
+  fresh.push(event);
   if (store.events.length > MAX_EVENTS) store.events.splice(0, store.events.length - MAX_EVENTS);
 }
 
@@ -222,6 +229,7 @@ async function pollLive(): Promise<StatusSnapshot> {
 
   const paths = await fetchPathStates(url);
   const seqBefore = store.seq;
+  fresh = [];
 
   // เครื่องบันทึก (เส้นทาง เว็บ → MediaMTX)
   if (!store.gateway) store.gateway = { state: paths ? "up" : "down", since: now };
@@ -235,6 +243,7 @@ async function pollLive(): Promise<StatusSnapshot> {
   // ติดต่อเครื่องบันทึกไม่ได้ → ไม่รู้สถานะกล้อง คงค่าล่าสุดไว้
   if (!paths) {
     save(store.seq !== seqBefore);
+    notifyTick(fresh, { now, gatewayOk: false });
     return buildSnapshot({ configured: true, gatewayOk: false, now });
   }
 
@@ -285,6 +294,7 @@ async function pollLive(): Promise<StatusSnapshot> {
   }
 
   save(store.seq !== seqBefore);
+  notifyTick(fresh, { now, gatewayOk: true });
   return buildSnapshot({ configured: true, gatewayOk: true, now });
 }
 
@@ -340,6 +350,18 @@ function poll(): Promise<StatusSnapshot> {
       store.polling = null;
     });
   return store.polling;
+}
+
+/** รายการที่หลุดอยู่ตอนนี้ สำหรับการ์ดแจ้งเตือนบนหน้าเว็บ (โหมด mock: สาขาตัวอย่างที่สมมติว่าหลุด) */
+export function getAlerts(): AlertsResponse {
+  const open = openAlerts();
+  if (mode() !== "mock") return { ...open, sample: false };
+  const alerts = open.enabled
+    ? mockSnapshot()
+        .sites.filter((s) => s.state === "down" && s.since)
+        .map((s) => ({ key: `site:${s.code}`, kind: "site" as const, name: s.name, siteCode: s.code, since: s.since! }))
+    : [];
+  return { ...open, sample: true, alerts };
 }
 
 /** เริ่มตรวจเป็นรอบๆ (เรียกครั้งเดียวตอน server เปิด) */

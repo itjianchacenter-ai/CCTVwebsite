@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { NotifyForm } from "@/components/notify-admin";
 import { PageHeader, Skeleton } from "@/components/page-header";
 import { AddUserForm, ChangePasswordForm, UserRow } from "@/components/user-admin";
 import { VpnCard } from "@/components/vpn-status";
 import { getCurrentUser } from "@/lib/auth";
 import { listCameras } from "@/lib/cameras";
 import { getRuntimeConfig } from "@/lib/config";
+import { getNotifyView } from "@/lib/notify";
 import { listPublicUsers } from "@/lib/users";
 import { ROLE_LABELS } from "@/lib/users-shared";
 
@@ -64,6 +66,16 @@ async function Accounts() {
           <AddUserForm />
         </section>
       )}
+
+      {me.role === "admin" && (
+        <section id="notify" className={`${CARD} mt-6`}>
+          <h2 className="text-base font-semibold">แจ้งเตือนเมื่อสาขาหลุด</h2>
+          <p className="mb-4 mt-1 text-sm text-zinc-400">
+            แจ้งเมื่อสาขาติดต่อไม่ได้ทั้งสาขา หรือเว็บติดต่อเครื่องบันทึกไม่ได้ หลายสาขาหลุดพร้อมกันจะรวมเป็นรายการเดียว
+          </p>
+          <NotifyForm initial={getNotifyView()} />
+        </section>
+      )}
     </>
   );
 }
@@ -71,7 +83,7 @@ async function Accounts() {
 export default function SettingsPage() {
   return (
     <>
-      <PageHeader title="ตั้งค่า" description="บัญชีผู้ใช้ รหัสผ่าน และค่าการเชื่อมต่อของระบบ" />
+      <PageHeader title="ตั้งค่า" description="บัญชีผู้ใช้ รหัสผ่าน การแจ้งเตือน และค่าการเชื่อมต่อของระบบ" />
 
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="lg:col-span-2">
